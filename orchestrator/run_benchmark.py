@@ -50,7 +50,7 @@ def main() -> int:
     commands = parser.add_subparsers(dest="test", required=True)
     throughput = commands.add_parser("throughput", parents=[common])
     throughput.add_argument(
-        "--download-bytes", default=1_000_000_000, type=_positive_int
+        "--download-bytes", default=3_000_000_000, type=_positive_int
     )
     handshake = commands.add_parser("handshake", parents=[common])
     handshake.add_argument("--concurrency", required=True, type=_positive_int)
