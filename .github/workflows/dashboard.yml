@@ -7,7 +7,6 @@ on:
       - "dashboard/**"
       - ".github/workflows/dashboard.yml"
   pull_request:
-    branches: [ master ]
     paths: *paths
   workflow_run: # doesn't fire for the runs that the nightly workflow starts
     workflows: [ Run throughput benchmark, Run handshake benchmark ]
@@ -51,7 +50,6 @@ jobs:
       - name: Build
         run: python3 dashboard/build_dashboard.py measurements quic-go
       - name: Push the site to a separate branch # the web server pulls this branch
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
