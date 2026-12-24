@@ -136,7 +136,7 @@ on:
       download_bytes:
         description: Bytes to download per pairing
         type: number
-        default: 1000000000
+        default: 3000000000
       qlog:
         description: Capture quic-go qlogs (affects performance)
         type: boolean

@@ -64,7 +64,7 @@ class RunBenchmarkTest(unittest.TestCase):
         record = json.loads(output.getvalue())
         self.assertEqual(record["status"], "failed")
         self.assertNotIn("measurements", record)
-        self.assertEqual(record["parameters"], {"download_bytes": 1_000_000_000})
+        self.assertEqual(record["parameters"], {"download_bytes": 3_000_000_000})
 
     def test_handshakes(self) -> None:
         quic_go_output = (
