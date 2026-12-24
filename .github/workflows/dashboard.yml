@@ -1,0 +1,47 @@
+name: Dashboard
+
+on:
+  push:
+    branches: [ master ]
+    paths: &paths
+      - "dashboard/**"
+      - ".github/workflows/dashboard.yml"
+  pull_request:
+    branches: [ master ]
+    paths: *paths
+  schedule:
+    # daily, for new measurements and new quic-go commits
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dashboard-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out measurements repository
+        uses: actions/checkout@v7
+        with:
+          repository: quic-go/perf-measurements
+          path: measurements
+          persist-credentials: false
+      - name: Test
+        run: python3 -m unittest discover -s dashboard -v
+      - name: Build
+        run: python3 dashboard/build_dashboard.py measurements
+      - name: Push the site to a separate branch # the web server pulls this branch
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dashboard/site
+          publish_branch: build
