@@ -1,0 +1,44 @@
+name: Run experiment
+run-name: Experiment — ${{ inputs.variants }}, ${{ inputs.client_location }} ← ${{ inputs.server_location }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      azure_image_version:
+        description: Azure Gallery image version built with the patches
+        required: true
+        type: string
+      variants:
+        description: Patches to compare with master, separated by spaces
+        required: true
+        type: string
+      runs:
+        description: Downloads per variant
+        type: number
+        default: 20
+      server_location:
+        type: string
+        default: azure / centralus
+      client_location:
+        type: string
+        default: azure / northcentralus
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  benchmark:
+    uses: ./.github/workflows/benchmark.yml
+    secrets: inherit
+    with:
+      scenario: throughput
+      server_location: ${{ inputs.server_location }}
+      client_location: ${{ inputs.client_location }}
+      server_machine_type: Standard_D8ps_v6
+      client_machine_type: Standard_D8ps_v6
+      azure_image_version: ${{ inputs.azure_image_version }}
+      implementations: '["quic-go"]'
+      quic_go_variants: master ${{ inputs.variants }}
+      runs: ${{ fromJSON(inputs.runs) }}
+      skip_publish: true
