@@ -1,0 +1,42 @@
+name: Run experiment
+run-name: Experiment — ${{ inputs.variants }}, ${{ inputs.client_location }} ← ${{ inputs.server_location }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: quic-go patches to compare with master, separated by spaces
+        required: true
+        type: string
+      server_location:
+        description: Server cloud provider and location
+        type: string
+        default: azure / centralus
+      client_location:
+        description: Client cloud provider and location
+        type: string
+        default: azure / northcentralus
+      runs:
+        description: Downloads per variant
+        type: number
+        default: 20
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  benchmark:
+    uses: ./.github/workflows/benchmark.yml
+    secrets: inherit
+    with:
+      scenario: throughput
+      server_location: ${{ inputs.server_location }}
+      client_location: ${{ inputs.client_location }}
+      server_machine_type: ${{ (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      client_machine_type: ${{ (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      image: quic-perf-experiment
+      implementations: '["quic-go"]'
+      quic_go_variants: master ${{ inputs.variants }}
+      runs: ${{ fromJSON(inputs.runs) }}
+      skip_publish: true
