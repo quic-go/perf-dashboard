@@ -33,6 +33,9 @@ on:
       cross_pairings:
         type: boolean
         default: true
+      runs:
+        type: number
+        default: 1
       skip_publish:
         type: boolean
         default: false
@@ -172,6 +175,7 @@ jobs:
           DOWNLOAD_BYTES: ${{ inputs.download_bytes }}
           DURATION_SECONDS: ${{ inputs.duration_seconds }}
           CONCURRENCY: ${{ inputs.concurrency }}
+          RUNS: ${{ inputs.runs }}
           QLOGDIR: ${{ inputs.qlog && 'qlogs' || '' }}
         run: |
           if [[ "${SCENARIO}" == throughput ]]; then
@@ -179,20 +183,23 @@ jobs:
           else
             parameters=(--duration-seconds "${DURATION_SECONDS}" --concurrency "${CONCURRENCY}")
           fi
-          python3 orchestrator/run_benchmark.py "${SCENARIO}" "${parameters[@]}" \
-            --identity-file "${RUNNER_TEMP}/quic-perf" \
-            --server-host "${{ steps.nodes.outputs.server_ip }}" \
-            --client-host "${{ steps.nodes.outputs.client_ip }}" \
-            --server-implementation "${{ matrix.server_implementation }}" \
-            --client-implementation "${{ matrix.client_implementation }}" \
-            > "${RUNNER_TEMP}/benchmark-result.json"
+          mkdir "${RUNNER_TEMP}/results"
+          for run in $(seq "${RUNS}"); do
+            python3 orchestrator/run_benchmark.py "${SCENARIO}" "${parameters[@]}" \
+              --identity-file "${RUNNER_TEMP}/quic-perf" \
+              --server-host "${{ steps.nodes.outputs.server_ip }}" \
+              --client-host "${{ steps.nodes.outputs.client_ip }}" \
+              --server-implementation "${{ matrix.server_implementation }}" \
+              --client-implementation "${{ matrix.client_implementation }}" \
+              > "${RUNNER_TEMP}/results/${run}.json"
+          done
 
       - name: Upload benchmark result
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: benchmark-result-${{ inputs.scenario }}-${{ matrix.client_implementation }}-${{ matrix.server_implementation }}
-          path: ${{ runner.temp }}/benchmark-result.json
+          path: ${{ runner.temp }}/results
           if-no-files-found: error
 
       - name: Upload endpoint qlogs
