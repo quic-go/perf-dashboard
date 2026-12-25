@@ -24,7 +24,7 @@ gh workflow run packer.yml --ref <branch-name>
 
 ## Comparing quic-go changes
 
-To compare changes to quic-go, for example different values for a constant, save each one as a patch against quic-go master. Then build an Azure image that contains a binary for master and one for every `<name>.patch` in the directory:
+Save each change as `<name>.patch`, build an image with them, and pass the version Packer prints to the experiment:
 
 ```bash
 packer build -only=azure-arm.ubuntu \
@@ -33,14 +33,5 @@ packer build -only=azure-arm.ubuntu \
   -var azure_resource_group="$(gh variable get AZURE_RESOURCE_GROUP)" \
   -var ssh_public_key_primary="$(gh variable get SSH_PUBLIC_KEY_PRIMARY)" \
   -var quic_go_patches=<directory> .
-```
-
-The image version is the last part of the artifact ID that Packer prints. The cleanup workflow deletes the image after a day.
-
-Download 3 GB 20 times with every variant, in random order, on the same two nodes. The variant runs on both the server and the client:
-
-```bash
 gh workflow run experiment.yml -f azure_image_version=<version> -f variants="<name> <name>"
 ```
-
-The run's summary compares the variants with master. Throughput varies by about 20% between downloads, so a lead of a few percent can be luck.
