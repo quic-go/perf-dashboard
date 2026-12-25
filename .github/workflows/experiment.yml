@@ -4,24 +4,22 @@ run-name: Experiment â€” ${{ inputs.variants }}, ${{ inputs.client_location }} â
 on:
   workflow_dispatch:
     inputs:
-      azure_image_version:
-        description: Azure Gallery image version built with the patches
-        required: true
-        type: string
       variants:
-        description: Patches to compare with master, separated by spaces
+        description: quic-go patches to compare with master, separated by spaces
         required: true
         type: string
+      server_location:
+        description: Server cloud provider and location
+        type: string
+        default: azure / centralus
+      client_location:
+        description: Client cloud provider and location
+        type: string
+        default: azure / northcentralus
       runs:
         description: Downloads per variant
         type: number
         default: 20
-      server_location:
-        type: string
-        default: azure / centralus
-      client_location:
-        type: string
-        default: azure / northcentralus
 
 permissions:
   contents: read
@@ -35,9 +33,9 @@ jobs:
       scenario: throughput
       server_location: ${{ inputs.server_location }}
       client_location: ${{ inputs.client_location }}
-      server_machine_type: Standard_D8ps_v6
-      client_machine_type: Standard_D8ps_v6
-      azure_image_version: ${{ inputs.azure_image_version }}
+      server_machine_type: ${{ (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      client_machine_type: ${{ (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      image: quic-perf-experiment
       implementations: '["quic-go"]'
       quic_go_variants: master ${{ inputs.variants }}
       runs: ${{ fromJSON(inputs.runs) }}
