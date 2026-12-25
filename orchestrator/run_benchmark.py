@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from msquic import MsQuicImplementation
-from quic_go import QuicGoImplementation
+from quic_go import QuicGoImplementation, build_quic_go
 from quic_implementation import SSHNode
 
 
@@ -46,6 +46,10 @@ def main() -> int:
     )
     common.add_argument(
         "--client-implementation", choices=("quic-go", "msquic"), required=True
+    )
+    common.add_argument(
+        "--quic-go-commit",
+        help="full hash of the commit to build (default: the image's)",
     )
     commands = parser.add_subparsers(dest="test", required=True)
     throughput = commands.add_parser("throughput", parents=[common])
@@ -110,6 +114,8 @@ def main() -> int:
             server.wait_for_ssh()
             client.wait_for_ssh()
             for role, node in (("server", server), ("client", client)):
+                if args.quic_go_commit:
+                    build_quic_go(node, args.quic_go_commit)
                 metadata = node.run(
                     ("cat", "/home/perf/build-info.json"),
                     capture_output=True,

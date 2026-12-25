@@ -137,6 +137,9 @@ on:
         description: Capture quic-go qlogs (affects performance)
         type: boolean
         default: false
+      quic_go_commit:
+        description: Full hash of the quic-go commit to build (blank for the image's)
+        type: string
       skip_publish:
         description: Skip publishing results to quic-go/perf-measurements
         type: boolean
@@ -160,4 +163,5 @@ jobs:
       duration_seconds: ${{ fromJSON(inputs.duration_seconds) }}
       concurrency: ${{ fromJSON(inputs.concurrency) }}
       qlog: ${{ inputs.qlog }}
+      quic_go_commit: ${{ inputs.quic_go_commit }}
       skip_publish: ${{ inputs.skip_publish }}

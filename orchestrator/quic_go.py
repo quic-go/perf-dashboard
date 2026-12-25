@@ -1,5 +1,6 @@
 import json
 import math
+import shlex
 import sys
 from pathlib import Path
 
@@ -38,6 +39,27 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
         except (json.JSONDecodeError, KeyError, TypeError, ZeroDivisionError):
             continue
     raise ValueError(f"could not parse quic-go benchmark output:\n{output}")
+
+
+# Rebuilds quic-go-perf, unless it was already built from this commit.
+_BUILD_SCRIPT = """set -eu
+info=/home/perf/build-info.json
+[ "$(jq -r '.implementations["quic-go"].commit' "$info")" != "$commit" ] || exit 0
+cd /opt/quic-go
+git -C quic-go fetch --quiet --depth 1 origin "$commit"
+git -C quic-go checkout --quiet FETCH_HEAD
+go work use ./quic-go
+go build -o perf/quic-go-perf ./perf/cmd
+jq --arg commit "$(git -C quic-go rev-parse HEAD)" \
+  --arg go_version "$(go version perf/quic-go-perf | awk '{print $NF}')" \
+  '.implementations["quic-go"] += {commit: $commit, go_version: $go_version}' "$info" >"$info.new"
+mv -f "$info.new" "$info"
+"""
+
+
+def build_quic_go(node: SSHNode, commit: str) -> None:
+    script = f"commit={shlex.quote(commit)}\n{_BUILD_SCRIPT}"
+    node.run(script, capture_output=True, timeout=10 * 60)
 
 
 class QuicGoImplementation(QuicImplementation):

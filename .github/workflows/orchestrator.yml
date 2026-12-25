@@ -80,9 +80,12 @@ jobs:
             --server-implementation msquic --client-implementation msquic \
             --download-bytes 1000000
 
-      - name: Run quic-go handshake benchmark
+      - name: Run quic-go handshake benchmark with another quic-go commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 orchestrator/run_benchmark.py handshake \
+            --quic-go-commit "$(gh api repos/quic-go/quic-go/commits/master~1 --jq .sha)" \
             --identity-file "${RUNNER_TEMP}/quic-perf" \
             --server-host 127.0.0.1 --server-ssh-port 2222 \
             --client-host 127.0.0.1 --client-ssh-port 2223 \

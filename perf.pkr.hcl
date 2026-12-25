@@ -305,6 +305,8 @@ build {
             "msquic": {commit: $msquic_commit, cxx_version: $cxx_version}
           }
         }' | sudo tee /home/perf/build-info.json >/dev/null
+      # Benchmarks can build another quic-go commit.
+      sudo chown -R perf:perf /opt/quic-go
     EOF
     ]
   }
