@@ -40,13 +40,30 @@ function tooltip(point, pairings) {
     return `<tr><td style="color: ${color}">${name}</td><td>${describeResult(point.results[pairing])}</td></tr>`;
   });
   return `
-    <b>${point.sha.slice(0, 7)}</b> ${point.date}<br>
-    ${echarts.format.encodeHTML(point.subject)}
+    <a href="${QUIC_GO}/commit/${point.sha}" target="_blank"><b>${point.sha.slice(0, 7)}</b>
+    ${echarts.format.encodeHTML(point.subject)}</a><br>
+    ${point.date}
     <table>${rows.join('')}</table>
     ${point.go}, MsQuic ${point.msquic.slice(0, 7)}`;
 }
 
-function drawChart(chart, points, pairings) {
+// Puts the tooltip right above the mouse. It only moves when the mouse gets to another commit,
+// so that the mouse can reach the link.
+function steadyTooltip(chart) {
+  let commit, y;
+  const reset = () => { commit = undefined; };
+  chart.on('hideTip', reset);
+  chart.getDom().addEventListener('mouseleave', reset); // leaving through the tooltip doesn't trigger hideTip
+  return ([, mouseY], [{dataIndex}], element, rect, {contentSize: [width, height]}) => {
+    if (dataIndex !== commit) [commit, y] = [dataIndex, mouseY];
+    const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex) - width / 2;
+    const left = Math.max(0, Math.min(x, chart.getWidth() - width));
+    const fitsAbove = chart.getDom().getBoundingClientRect().top + y - height > 10;
+    return [left, fitsAbove ? y - height - 10 : y + 10];
+  };
+}
+
+function drawChart(chart, points, pairings, tooltipPosition) {
   const hasRoomForLabels = chart.getWidth() > 450; // next to the lines, otherwise there's a legend
   const lines = pairings.map(pairing => ({
     type: 'line',
@@ -85,11 +102,13 @@ function drawChart(chart, points, pairings) {
     tooltip: {
       trigger: 'axis',
       axisPointer: {lineStyle: {type: 'solid'}},
-      confine: true,
-      extraCssText: 'white-space: normal',
+      enterable: true, // so that the link can be clicked
+      transitionDuration: 0,
+      extraCssText: 'white-space: normal; max-width: min(100%, 380px)',
       backgroundColor: 'var(--background)',
       textStyle: {color: 'var(--text)'},
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
+      position: tooltipPosition,
     },
     series: everyRun ? [...lines, ...runs] : lines,
   }, {notMerge: true});
@@ -131,7 +150,8 @@ async function main() {
     }
     // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
     const chart = echarts.init(element, null, {renderer: 'svg'});
-    const draw = () => drawChart(chart, points, PAIRINGS[role]);
+    const tooltipPosition = steadyTooltip(chart);
+    const draw = () => drawChart(chart, points, PAIRINGS[role], tooltipPosition);
     draw();
     openCommitsOnClick(chart, points);
     document.querySelector('#every-run').addEventListener('change', draw);
