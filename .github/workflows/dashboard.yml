@@ -38,10 +38,18 @@ jobs:
           repository: quic-go/perf-measurements
           path: measurements
           persist-credentials: false
+      - name: Check out quic-go's history
+        uses: actions/checkout@v7
+        with:
+          repository: quic-go/quic-go
+          path: quic-go
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
       - name: Test
         run: python3 -m unittest discover -s dashboard -v
       - name: Build
-        run: python3 dashboard/build_dashboard.py measurements
+        run: python3 dashboard/build_dashboard.py measurements quic-go
       - name: Push the site to a separate branch # the web server pulls this branch
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
