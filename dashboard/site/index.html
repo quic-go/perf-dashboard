@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>quic-go performance</title>
+<title>quic-go Performance Dashboard</title>
 <meta name="description" content="Throughput and handshake rates of quic-go's master branch, measured against MsQuic on Azure.">
 <link rel="icon" href="data:,">
 <style>
@@ -29,8 +29,7 @@ body {
 }
 a { color: inherit; }
 small { color: var(--muted); font-size: 14px; font-weight: normal; }
-.tag { padding: 3px 10px; background: var(--red); color: var(--background); font-size: 14px; font-weight: 600; }
-h1 { margin: 10px 0 4px; font-size: 40px; line-height: 1.1; }
+h1 { margin: 0 0 4px; font-size: 40px; line-height: 1.1; }
 h2 { margin: 30px 0 10px; padding-top: 10px; border-top: 2px solid var(--text); font-size: 22px; line-height: 1.25; }
 h2 small { margin-left: 10px; }
 h3 { margin: 0; font-size: 15px; }
@@ -45,8 +44,7 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 </style>
 </head>
 <body>
-<span class="tag">quic-go</span>
-<h1>quic-go performance</h1>
+<h1>quic-go Performance Dashboard</h1>
 <p>Pairings read client ← server. In the throughput tests, the server sends.</p>
 <label><input type="checkbox" id="every-run"> Every run</label>
 <p id="latest"></p>
