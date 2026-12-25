@@ -41,6 +41,17 @@ variable "build_commit" {
   description = "perf-dashboard commit used to build the image"
 }
 
+variable "quic_go_patches" {
+  type        = string
+  description = "Directory of quic-go patches; every <name>.patch adds a binary quic-go-perf-<name>"
+  default     = ""
+
+  validation {
+    condition     = var.quic_go_patches == "" || length(fileset(var.quic_go_patches, "*.patch")) > 0
+    error_message = "The directory must contain patches."
+  }
+}
+
 variable "gcp_project_id" {
   type        = string
   description = "GCP project ID"
@@ -72,6 +83,8 @@ variable "ssh_public_keys_additional" {
 locals {
   image_name   = "quic-perf-runner-${var.architecture}-${formatdate("YYYYMMDDhhmmss", timestamp())}"
   image_family = "quic-perf-runner-${var.architecture}"
+
+  quic_go_patches = var.quic_go_patches == "" ? [] : fileset(var.quic_go_patches, "*.patch")
 }
 
 # The Docker image is only used for local development.
@@ -230,6 +243,11 @@ build {
     ]
   }
 
+  provisioner "file" {
+    sources     = [for patch in local.quic_go_patches : "${var.quic_go_patches}/${patch}"]
+    destination = "/tmp/"
+  }
+
   # Build quic-go/perf against a local quic-go checkout using a Go workspace.
   provisioner "shell" {
     inline = [
@@ -245,6 +263,11 @@ build {
 
       "echo '=== Building quic-go-perf ==='",
       "sudo go build -o /opt/quic-go/perf/quic-go-perf ./perf/cmd",
+      "for patch in ${join(" ", local.quic_go_patches)}; do",
+      "  sudo git -C quic-go apply /tmp/$patch",
+      "  sudo go build -o /opt/quic-go/perf/quic-go-perf-$(basename $patch .patch) ./perf/cmd",
+      "  sudo git -C quic-go apply --reverse /tmp/$patch",
+      "done",
     ]
   }
 
