@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shut the machine down after 10 minutes without any logged-in users.
+# Shut the machine down after 5 hours without any logged-in users.
 # Triggered every minute by shutdown-check.timer.
 
 TIMER_FILE=/var/run/shutdown-timer
@@ -13,7 +13,7 @@ else
     start=$(cat "$TIMER_FILE")
     elapsed=$((now - start))
     echo "Elapsed time since user logout: $elapsed seconds"
-    if [ "$elapsed" -ge 3600 ]; then
+    if [ "$elapsed" -ge 18000 ]; then
       /usr/sbin/shutdown -P now
     fi
   else
