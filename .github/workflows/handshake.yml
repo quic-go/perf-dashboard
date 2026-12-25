@@ -137,6 +137,10 @@ on:
         description: Capture quic-go qlogs (affects performance)
         type: boolean
         default: false
+      runs:
+        description: Runs per pairing (only the last run's qlogs are kept)
+        type: number
+        default: 1
       skip_publish:
         description: Skip publishing results to quic-go/perf-measurements
         type: boolean
@@ -160,4 +164,5 @@ jobs:
       duration_seconds: ${{ fromJSON(inputs.duration_seconds) }}
       concurrency: ${{ fromJSON(inputs.concurrency) }}
       qlog: ${{ inputs.qlog }}
+      runs: ${{ fromJSON(inputs.runs) }}
       skip_publish: ${{ inputs.skip_publish }}

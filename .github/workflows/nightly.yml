@@ -1,0 +1,33 @@
+name: Nightly benchmarks
+
+on:
+  workflow_run:
+    workflows: [Build images]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  actions: write # to start the benchmark workflows
+
+jobs:
+  start:
+    name: Start benchmarks
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start benchmarks
+        run: |
+          commits="$(gh api "repos/quic-go/quic-go/commits?since=$(date -d yesterday +%F)T00:00:00Z" --jq length)"
+          if [[ "${GITHUB_EVENT_NAME}" == workflow_run && "${commits}" == 0 ]]; then
+            echo "quic-go has no new commits."
+            exit 0
+          fi
+          gh workflow run throughput.yml -f runs=5 -f server_location="azure / centralus" -f client_location="azure / northcentralus"
+          gh workflow run throughput.yml -f runs=5 -f server_location="azure / westus2" -f client_location="azure / westus3"
+          gh workflow run handshake.yml -f runs=5 -f location="azure / westus2"

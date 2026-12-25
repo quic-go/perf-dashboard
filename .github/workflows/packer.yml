@@ -9,6 +9,8 @@ on:
     branches: [ master ]
     paths-ignore:
       - "orchestrator/**"
+  schedule:
+    - cron: "43 1 * * *" # for the nightly benchmarks
   workflow_dispatch:
 
 concurrency:
@@ -184,7 +186,8 @@ jobs:
     env:
       PKR_VAR_architecture: ${{ matrix.architecture }}
     needs: validate
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # The nightly benchmarks only run on Azure.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     environment: ${{ github.ref != 'refs/heads/master' && 'cloud-test' || null }}
     outputs:

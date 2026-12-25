@@ -21,9 +21,7 @@ document = {
     "nodes": {},
     "results": [
         json.loads(path.read_text())
-        for path in sorted(
-            args.artifacts.glob("benchmark-result-*/benchmark-result.json")
-        )
+        for path in sorted(args.artifacts.glob("benchmark-result-*/*.json"))
     ],
 }
 for role in ("server", "client"):

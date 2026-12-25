@@ -145,6 +145,10 @@ on:
         description: Also run quic-go against MsQuic, in both directions
         type: boolean
         default: true
+      runs:
+        description: Runs per pairing (only the last run's qlogs are kept)
+        type: number
+        default: 1
       skip_publish:
         description: Skip publishing results to quic-go/perf-measurements
         type: boolean
@@ -169,4 +173,5 @@ jobs:
       download_bytes: ${{ fromJSON(inputs.download_bytes) }}
       qlog: ${{ inputs.qlog }}
       cross_pairings: ${{ inputs.cross_pairings }}
+      runs: ${{ fromJSON(inputs.runs) }}
       skip_publish: ${{ inputs.skip_publish }}
