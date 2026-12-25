@@ -50,6 +50,11 @@ variable "quic_go_patches" {
     condition     = var.quic_go_patches == "" || length(fileset(var.quic_go_patches, "*.patch")) > 0
     error_message = "The directory must contain patches."
   }
+
+  validation {
+    condition     = alltrue([for patch in fileset(var.quic_go_patches, "*.patch") : can(regex("^[\\w.-]+$", patch))])
+    error_message = "Patch names can only contain letters, digits, dots, dashes and underscores."
+  }
 }
 
 variable "gcp_project_id" {
