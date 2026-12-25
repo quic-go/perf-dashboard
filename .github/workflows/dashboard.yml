@@ -9,9 +9,13 @@ on:
   pull_request:
     branches: [ master ]
     paths: *paths
+  workflow_run: # doesn't fire for the runs that the nightly workflow starts
+    workflows: [ Run throughput benchmark, Run handshake benchmark ]
+    types: [ completed ]
+    branches: [ master ]
   schedule:
-    # daily, for new measurements and new quic-go commits
-    - cron: "17 5 * * *"
+    # every 6 hours, for the nightly measurements and new quic-go commits
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:

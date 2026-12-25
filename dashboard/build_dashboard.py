@@ -3,7 +3,7 @@
     python3 dashboard/build_dashboard.py MEASUREMENTS [--quic-go PATH]
 
 MEASUREMENTS is a clone of quic-go/perf-measurements. A result belongs to the quic-go
-commit that its runner images were built from, and all results for a commit are pooled.
+commit that ran on the nodes, and all results for a commit are pooled.
 Results that the dashboard doesn't show are skipped; the output counts them by reason.
 """
 

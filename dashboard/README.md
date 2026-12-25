@@ -21,15 +21,15 @@ python3 dashboard/build_dashboard.py ../perf-measurements --quic-go ../quic-go  
 ```
 
 - `TESTS` in the script lists the dashboard's machines, regions and parameters. Results from other setups are skipped, so changing an entry drops that test's earlier points.
-- The throughput tests download 3 GB. The throughput workflow defaults to 1 GB, so set `download_bytes` to 3000000000 when starting a run for the dashboard.
-- A result belongs to the quic-go commit that its runner images were built from. All results for a commit are pooled into one point.
+- The machines and parameters are the defaults of the throughput and handshake workflows.
+- A result belongs to the quic-go commit that ran on the nodes. All results for a commit are pooled into one point.
 - Also skipped are results with qlogs, results that failed before the benchmark started, results where the two nodes ran different versions, and results for commits that aren't on master. The output counts the skipped results by reason.
 
 The tests run with `python3 -m unittest discover -s dashboard`.
 
 ## Deploying it
 
-`.github/workflows/dashboard.yml` builds the page daily, when `dashboard/` changes on master, and by hand. It pushes `site/` to the `build` branch, which the web server pulls, like quic-go/docs. On pull requests it only tests and builds.
+`.github/workflows/dashboard.yml` builds the page after every benchmark run started by hand, every 6 hours, when `dashboard/` changes on master, and by hand. It pushes `site/` to the `build` branch, which the web server pulls, like quic-go/docs. On pull requests it only tests and builds.
 
 ## Synthetic data
 
