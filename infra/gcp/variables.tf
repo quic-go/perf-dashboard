@@ -11,6 +11,11 @@ variable "machine_type" {
   default = "e2-medium"
 }
 
+variable "image" {
+  type    = string
+  default = "quic-perf-runner"
+}
+
 variable "architecture" {
   type    = string
   default = "amd64"

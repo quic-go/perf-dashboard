@@ -11,6 +11,11 @@ variable "machine_type" {
   default = "Standard_D2s_v5"
 }
 
+variable "image" {
+  type    = string
+  default = "quic-perf-runner"
+}
+
 variable "architecture" {
   type    = string
   default = "amd64"
