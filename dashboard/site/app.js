@@ -155,38 +155,24 @@ const FONT = getComputedStyle(document.body).fontFamily;
 const TXT = {fontFamily: FONT, fontSize: 13};
 const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return (t, w = 400) => { c.font = `${w} 13px ${FONT}`; return c.measureText(t).width; }; })();
 const XSYM = 'path://M2,0L5,3L8,0L10,2L7,5L10,8L8,10L5,7L2,10L0,8L3,5L0,2Z';
-const fmtT = v => v >= 1000 ? v.toLocaleString('en-US') : v >= 10 ? String(Math.round(v)) : String(+v.toFixed(2));
-// 1-2-5 tick values in [y0, y1] (finer if that gives fewer than 4), at least 22 px apart on a plot ph px high
-function ticks(y0, y1, ph) {
-  const Y = v => ph * (1 - Math.log(v / y0) / Math.log(y1 / y0));
-  let c = [];
-  for (const ms of [[1, 2, 5], [1, 1.5, 2, 3, 5, 7], [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8]]) {
-    c = [];
-    for (let e = Math.floor(Math.log10(y0)) - 1; e <= Math.ceil(Math.log10(y1)); e++) for (const m of ms) { const v = +(m * 10 ** e).toPrecision(6); if (v >= y0 && v <= y1) c.push(v); }
-    if (c.length >= 4) break;
-  }
-  const out = []; let last = Infinity;
-  for (const v of c.sort((a, b) => a - b)) { const y = Y(v); if (last - y >= 22) { out.push(v); last = y; } }
-  return out;
-}
 const S = {runs: false};
 const CHARTS = {}, EC = {};
 let TOUCH = false;
 const emptyOpt = msg => ({graphic: {type: 'text', left: 'center', top: 'middle', style: {text: msg, fill: rgb('var(--mute)'), font: '13px ' + FONT}}});
 const axisText = s => String(s).replace(/[{}|]/g, '');  // canvas rich text: no HTML escaping, and no rich-text syntax
 function option(id) {
-  const o = CHARTS[id], el = document.getElementById(id), W = el.clientWidth, H = el.clientHeight;
+  const o = CHARTS[id], el = document.getElementById(id), W = el.clientWidth;
   const d = DATA, T = d.tests[o.test], n = d.commits.length, key = document.getElementById(id + '-k');
   key.innerHTML = ''; o.lines = null; o.cur = -1;
   const empty = msg => { o.aria = `${o.title}, quic-go as ${o.role}: ${msg}`; return emptyOpt(msg); };
   if (!n) return empty('No results yet');
   if (!T) return empty('Not measured');
   const lines = linesFor(T.series, o.role);
-  let lo = Infinity, hi = -Infinity, anyFail = false;
-  for (const L of lines) for (const e of T.series[L.key]) { const v = vals(e); if (v) for (const x of v) { lo = Math.min(lo, x); hi = Math.max(hi, x); } else if (e && e.failed) anyFail = true; }
-  const noVals = !isFinite(lo);
+  let hi = 0, anyFail = false;
+  for (const L of lines) for (const e of T.series[L.key]) { const v = vals(e); if (v) hi = Math.max(hi, ...(L.base ? [med(v)] : v)); else if (e && e.failed) anyFail = true; }
+  const noVals = !hi;
   if (noVals && !anyFail) return empty('No results yet');
-  if (noVals) { lo = 1; hi = 10; }  // only × marks to draw
+  if (noVals) hi = 1;  // only × marks to draw
   // each line has a point at every commit where the test ran: its median, or null (a gap) where the pairing has no result;
   // commits where the test didn't run are left out, so the line passes over them
   const per = lines.map(L => {
@@ -200,7 +186,6 @@ function option(id) {
   const lw = p => measure(pairName(p.L.key)) + 5 + measure(o.f(p.lv), 600);
   const narrow = W < 520, m = {l: 48, r: narrow ? 12 : Math.ceil(Math.max(60, ...ends.map(lw)) + 14), t: 36, b: 44}, sw = (W - m.l - m.r) / n;
   Object.assign(o, {lines, T, n, m, sw});
-  const y0 = lo / 1.12, y1 = hi * 1.1, tv = noVals ? [] : ticks(y0, y1, H - m.t - m.b), yx = y0 * (y1 / y0) ** .04;
   const C = {ink: rgb('var(--ink)'), mute: rgb('var(--mute)'), rule: rgb('var(--rule)'), card: rgb('var(--card)')};
   // x axis: a tick at every tag. Tag names (minor releases first, then the newest) and month names (the longest months first)
   // go where they fit inside the chart without overlapping another one in their row.
@@ -220,8 +205,9 @@ function option(id) {
     if (r !== undefined) used[r].push([a, a + w]);
     marks.push({xAxis: e.i, label: r === undefined ? {show: false} : {formatter: axisText(e.t), distance: r ? 19 : 5, offset: [a + w / 2 - x, 0]}});
   }
-  // series 0 is invisible and defined at every commit: it carries the markers, and linked charts take their crosshair from it
-  const series = [{type: 'line', data: Array(n).fill(Math.sqrt(y0 * y1)), symbol: 'none', lineStyle: {opacity: 0}, silent: true, z: 1,
+  // series 0 is invisible and defined at every commit: it carries the markers, and linked charts take their crosshair from it.
+  // It sits at the highest value drawn with every run shown, so that the y axis doesn't change with that setting.
+  const series = [{type: 'line', data: Array(n).fill(hi), symbol: 'none', lineStyle: {opacity: 0}, silent: true, z: 1,
     markLine: {silent: true, symbol: 'none', animation: false, z: 2, lineStyle: {color: C.mute, type: [3, 3], width: 1}, label: {position: 'end', color: C.mute, ...TXT, textBorderColor: C.card, textBorderWidth: 4}, data: marks}}];
   for (const {L, s, pts, lp, last, lv, c} of per) {
     const has = k => k >= 0 && k < pts.length && pts[k][1] != null;
@@ -233,7 +219,7 @@ function option(id) {
       endLabel: {show: !narrow && lp >= 0, formatter: () => `${axisText(pairName(L.key))}{b|${o.f(lv)}}`, color: c, ...TXT, distance: 8 + (n - 1 - last) * sw, rich: {b: {...TXT, fontWeight: 600, color: c, padding: [0, 0, 0, 5]}}},
       labelLayout: {moveOverlap: 'shiftY'}});
     // × where every run failed; quic-go's on top
-    const xs = []; for (let i = 0; i < n; i++) { const e = s[i]; if (e && e.failed && !vals(e)) xs.push([i, yx]); }
+    const xs = []; for (let i = 0; i < n; i++) { const e = s[i]; if (e && e.failed && !vals(e)) xs.push([i, hi * .04]); }
     if (xs.length) series.push({type: 'scatter', data: xs, symbol: XSYM, symbolSize: 10, itemStyle: {color: c}, z: L.peer === QG ? 7 : 6, silent: true});
     // every run, jittered within its commit (not for the baselines)
     if (S.runs && !L.base) {
@@ -254,8 +240,8 @@ function option(id) {
         rich: {b: {...TXT, fontWeight: 600, color: C.ink, lineHeight: 16}, m: {...TXT, color: C.mute, lineHeight: 16}}},
       axisPointer: {type: 'line', lineStyle: {color: C.ink, opacity: .4, type: 'solid'}, label: {show: false}}},
       {type: 'value', min: -.5, max: n - .5, show: false, axisPointer: {show: false, triggerTooltip: false}}],
-    yAxis: {type: 'log', logBase: 10, min: y0, max: y1, axisLine: {show: false}, axisTick: {show: false, customValues: tv},
-      axisLabel: {show: !noVals, customValues: tv, formatter: fmtT, color: C.mute, ...TXT, margin: 6}, splitLine: {show: !noVals, lineStyle: {color: C.rule}}, axisPointer: {show: false}},
+    yAxis: {type: 'value', min: 0, axisLine: {show: false}, axisTick: {show: false},
+      axisLabel: {show: !noVals, color: C.mute, ...TXT, margin: 6}, splitLine: {show: !noVals, lineStyle: {color: C.rule}}, axisPointer: {show: false}},
     tooltip: {trigger: 'axis', triggerOn: 'mousemove|click', className: 'tip', confine: true, transitionDuration: 0,
       extraCssText: `box-shadow:none;background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:0;padding:8px 10px;font:13px/1.45 ${FONT};max-width:min(380px,92vw);white-space:normal`,
       formatter: ps => { const p = [].concat(ps)[0]; if (!p) return ''; o.cur = +p.axisValue; return tipHTML(o, o.cur); }},
@@ -347,7 +333,7 @@ function buildSections() {
   $('#tests').innerHTML = TESTS.map(t => `<section><div class="hd"><h2>${t.title}</h2><span class="meta" id="m-${t.id}"></span></div><div class="pair">${['client', 'server'].map((role, j) => {
     const id = `c-${t.id}-${role}`;
     CHARTS[id] = {test: t.id, role, f: t.f, title: t.title, unit: t.unit, cur: -1, kb: -1};
-    return `<div class="card"><h3><span>quic-go as ${role}${t.roles ? ` <span class="ms">(${t.roles[j]})</span>` : ''}</span><span class="u">${t.unit}, log scale</span></h3><div class="c" id="${id}"></div><div class="lk" id="${id}-k"></div></div>`;
+    return `<div class="card"><h3><span>quic-go as ${role}${t.roles ? ` <span class="ms">(${t.roles[j]})</span>` : ''}</span><span class="u">${t.unit}</span></h3><div class="c" id="${id}"></div><div class="lk" id="${id}-k"></div></div>`;
   }).join('')}</div></section>`).join('');
   for (const id in CHARTS) {
     EC[id] = echarts.init(document.getElementById(id), null, {renderer: 'canvas'});
