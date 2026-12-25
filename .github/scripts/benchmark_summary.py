@@ -1,6 +1,35 @@
 import json
+import statistics
 import sys
 from pathlib import Path
+
+
+def print_comparison(variants):
+    print("""
+| quic-go | Succeeded | Mean (Mbit/s) | Median (Mbit/s) | vs. master (± 2 standard errors) |
+| --- | ---: | ---: | ---: | ---: |""")
+    rates = {
+        variant: [
+            result["measurements"]["bits_per_second"] / 1_000_000
+            for result in results
+            if result["status"] == "success"
+        ]
+        for variant, results in variants.items()
+    }
+    means = {variant: statistics.mean(rates[variant] or [0]) for variant in rates}
+    master = rates["master"]
+    for variant in sorted(means, key=means.get, reverse=True):
+        values = rates[variant]
+        change = ""
+        if variant != "master" and len(values) > 1 and len(master) > 1:
+            error = statistics.variance(values) / len(values)
+            error += statistics.variance(master) / len(master)
+            change = f"{means[variant] / means['master'] - 1:+.0%} ± {2 * error**0.5 / means['master']:.0%}"
+        print(
+            f"| {variant} | {len(values)} of {len(variants[variant])} | {means[variant]:,.0f} | "
+            f"{statistics.median(values or [0]):,.0f} | {change} |"
+        )
+
 
 document = json.loads(Path(sys.argv[1]).read_text())
 
@@ -13,6 +42,13 @@ print("""
 for role, node in document["nodes"].items():
     location = node["zone"] if node["provider"] == "gcp" else node["region"]
     print(f"| {role.title()} | {node['provider']} / {location} |")
+
+variants = {}
+for result in document["results"]:
+    variants.setdefault(result.get("quic_go_variant", "master"), []).append(result)
+if len(variants) > 1:
+    print_comparison(variants)
+    sys.exit()
 
 if handshake:
     print("""
