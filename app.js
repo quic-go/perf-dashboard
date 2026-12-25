@@ -54,14 +54,14 @@ function drawChart(chart, points, pairings) {
     symbol: 'circle',
     symbolSize: 5,
     showAllSymbol: true,
-    emphasis: {disabled: true},
+    emphasis: {disabled: true}, // ECharts can't compute hover colors from CSS variables
     endLabel: {
       show: hasRoomForLabels,
       color: 'inherit',
       formatter: ({seriesName, value}) => `${seriesName} {bold|${format(value)}}`,
       rich: {bold: {fontWeight: 'bold'}},
     },
-    labelLayout: {moveOverlap: 'shiftY'},
+    labelLayout: {x: chart.getWidth() - 160, moveOverlap: 'shiftY'},
     data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
   }));
   const runs = pairings.map(pairing => ({
@@ -69,7 +69,7 @@ function drawChart(chart, points, pairings) {
     ...STYLES[pairing],
     symbolSize: 4,
     itemStyle: {opacity: 0.4},
-    silent: true,
+    emphasis: {disabled: true},
     data: points.flatMap(({results}, i) => (results[pairing]?.values ?? []).map(value => [i, value])),
   }));
   const everyRun = document.querySelector('#every-run').checked;
@@ -79,11 +79,12 @@ function drawChart(chart, points, pairings) {
     aria: {enabled: true},
     textStyle: {fontFamily: 'system-ui, sans-serif'},
     grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 20, bottom: hasRoomForLabels ? 0 : 70},
-    legend: {show: !hasRoomForLabels, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
+    legend: {show: !hasRoomForLabels, selectedMode: false, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
     xAxis: {type: 'category', data: points.map(point => point.date), axisLabel: {color: 'var(--muted)'}},
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
+      axisPointer: {lineStyle: {type: 'solid'}},
       confine: true,
       extraCssText: 'white-space: normal',
       backgroundColor: 'var(--background)',
@@ -98,7 +99,8 @@ function drawChart(chart, points, pairings) {
 function openCommitsOnClick(chart, points) {
   // chart.on('click') would only fire on the points themselves.
   chart.getZr().on('click', ({offsetX, offsetY}) => {
-    if (!chart.containPixel('grid', [offsetX, offsetY])) return; // e.g. a click on the legend
+    if (matchMedia('(hover: none)').matches) return; // on a touch screen, a tap shows the tooltip
+    if (!chart.containPixel('grid', [offsetX, offsetY])) return;
     const i = chart.convertFromPixel({xAxisIndex: 0}, offsetX);
     const {sha} = points[i];
     window.open(i > 0 ? `${QUIC_GO}/compare/${points[i - 1].sha}...${sha}` : `${QUIC_GO}/commit/${sha}`);
