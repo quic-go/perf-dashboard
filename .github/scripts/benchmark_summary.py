@@ -43,11 +43,15 @@ for role, node in document["nodes"].items():
     location = node["zone"] if node["provider"] == "gcp" else node["region"]
     print(f"| {role.title()} | {node['provider']} / {location} |")
 
-variants = {}
+pairings = {}
 for result in document["results"]:
+    pairing = (result["client_implementation"], result["server_implementation"])
+    variants = pairings.setdefault(pairing, {})
     variants.setdefault(result.get("quic_go_variant", "master"), []).append(result)
-if len(variants) > 1:
-    print_comparison(variants)
+if any(len(variants) > 1 for variants in pairings.values()):
+    for (client, server), variants in pairings.items():
+        print(f"\n### {client} client ← {server} server")
+        print_comparison(variants)
     sys.exit()
 
 if handshake:

@@ -33,9 +33,6 @@ on:
       qlog:
         type: boolean
         default: false
-      implementations:
-        type: string
-        default: '["quic-go", "msquic"]'
       cross_pairings:
         type: boolean
         default: true
@@ -153,9 +150,10 @@ jobs:
       # All benchmarks share the same nodes and UDP port.
       max-parallel: 1
       matrix:
-        server_implementation: ${{ fromJSON(inputs.implementations) }}
-        client_implementation: ${{ fromJSON(inputs.implementations) }}
-        exclude: ${{ fromJSON(inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
+        server_implementation: [quic-go, msquic]
+        client_implementation: [quic-go, msquic]
+        # MsQuic against itself is the same for every quic-go variant.
+        exclude: ${{ fromJSON(inputs.quic_go_variants != 'master' && '[{"server_implementation":"msquic","client_implementation":"msquic"}]' || inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
     steps:
       - uses: actions/checkout@v7
 
