@@ -3,10 +3,10 @@
 const QUIC_GO = 'https://github.com/quic-go/quic-go';
 
 const STYLES = {
-  'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--quic-go)', lineType: 'solid'},
-  'quic-go<-msquic': {name: 'quic-go ← MsQuic', color: 'var(--msquic)', lineType: 'solid'},
-  'msquic<-quic-go': {name: 'MsQuic ← quic-go', color: 'var(--msquic)', lineType: 'solid'},
-  'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--msquic)', lineType: 'dashed'},
+  'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--orange)'},
+  'quic-go<-msquic': {name: 'quic-go ← MsQuic', color: 'var(--blue)'},
+  'msquic<-quic-go': {name: 'MsQuic ← quic-go', color: 'var(--blue)'},
+  'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--teal)'},
 };
 
 // The pairings in each chart, by quic-go's role.
@@ -46,14 +46,40 @@ function tooltip(point, pairings) {
     ${point.go}, MsQuic ${point.msquic.slice(0, 7)}`;
 }
 
-function drawChart(element, points, pairings) {
-  // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
-  const chart = echarts.init(element, null, {renderer: 'svg'});
+function drawChart(chart, points, pairings) {
+  const hasRoomForLabels = chart.getWidth() > 450; // next to the lines, otherwise there's a legend
+  const lines = pairings.map(pairing => ({
+    type: 'line',
+    ...STYLES[pairing],
+    symbol: 'circle',
+    symbolSize: 5,
+    showAllSymbol: true,
+    emphasis: {disabled: true},
+    endLabel: {
+      show: hasRoomForLabels,
+      color: 'inherit',
+      formatter: ({seriesName, value}) => `${seriesName} {bold|${format(value)}}`,
+      rich: {bold: {fontWeight: 'bold'}},
+    },
+    labelLayout: {moveOverlap: 'shiftY'},
+    data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
+  }));
+  const runs = pairings.map(pairing => ({
+    type: 'scatter',
+    ...STYLES[pairing],
+    symbolSize: 4,
+    itemStyle: {opacity: 0.4},
+    silent: true,
+    data: points.flatMap(({results}, i) => (results[pairing]?.values ?? []).map(value => [i, value])),
+  }));
+  const everyRun = document.querySelector('#every-run').checked;
+
   chart.setOption({
     animation: false,
     aria: {enabled: true},
-    grid: {left: 0, right: 0, top: 10, bottom: 70},
-    legend: {bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
+    textStyle: {fontFamily: 'system-ui, sans-serif'},
+    grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 20, bottom: hasRoomForLabels ? 0 : 70},
+    legend: {show: !hasRoomForLabels, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
     xAxis: {type: 'category', data: points.map(point => point.date), axisLabel: {color: 'var(--muted)'}},
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
@@ -64,20 +90,12 @@ function drawChart(element, points, pairings) {
       textStyle: {color: 'var(--text)'},
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
     },
-    series: pairings.map(pairing => ({
-      type: 'line',
-      name: STYLES[pairing].name,
-      color: STYLES[pairing].color,
-      lineStyle: {type: STYLES[pairing].lineType},
-      symbol: 'circle',
-      showAllSymbol: true,
-      emphasis: {disabled: true},
-      data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
-    })),
-  });
-  window.addEventListener('resize', () => chart.resize());
+    series: everyRun ? [...lines, ...runs] : lines,
+  }, {notMerge: true});
+}
 
-  // A click anywhere in the plot opens the commits since the previous point on GitHub.
+// A click anywhere in the plot opens the commits since the previous point on GitHub.
+function openCommitsOnClick(chart, points) {
   // chart.on('click') would only fire on the points themselves.
   chart.getZr().on('click', ({offsetX, offsetY}) => {
     if (!chart.containPixel('grid', [offsetX, offsetY])) return; // e.g. a click on the legend
@@ -96,11 +114,20 @@ async function main() {
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
     const points = data.tests[test];
-    if (points.length) {
-      drawChart(element, points, PAIRINGS[role]);
-    } else {
+    if (!points.length) {
       element.textContent = 'No results yet';
+      continue;
     }
+    // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
+    const chart = echarts.init(element, null, {renderer: 'svg'});
+    const draw = () => drawChart(chart, points, PAIRINGS[role]);
+    draw();
+    openCommitsOnClick(chart, points);
+    document.querySelector('#every-run').addEventListener('change', draw);
+    window.addEventListener('resize', () => {
+      chart.resize();
+      draw();
+    });
   }
 }
 
