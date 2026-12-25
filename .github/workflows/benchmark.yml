@@ -33,9 +33,15 @@ on:
       qlog:
         type: boolean
         default: false
+      implementations:
+        type: string
+        default: '["quic-go", "msquic"]'
       cross_pairings:
         type: boolean
         default: true
+      quic_go_variants:
+        type: string
+        default: master
       runs:
         type: number
         default: 1
@@ -141,14 +147,14 @@ jobs:
     name: ${{ matrix.client_implementation }} client ← ${{ matrix.server_implementation }} server
     needs: create-node
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       # All benchmarks share the same nodes and UDP port.
       max-parallel: 1
       matrix:
-        server_implementation: [quic-go, msquic]
-        client_implementation: [quic-go, msquic]
+        server_implementation: ${{ fromJSON(inputs.implementations) }}
+        client_implementation: ${{ fromJSON(inputs.implementations) }}
         exclude: ${{ fromJSON(inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
     steps:
       - uses: actions/checkout@v7
@@ -180,6 +186,7 @@ jobs:
           DURATION_SECONDS: ${{ inputs.duration_seconds }}
           CONCURRENCY: ${{ inputs.concurrency }}
           RUNS: ${{ inputs.runs }}
+          QUIC_GO_VARIANTS: ${{ inputs.quic_go_variants }}
           QLOGDIR: ${{ inputs.qlog && 'qlogs' || '' }}
         run: |
           if [[ "${SCENARIO}" == throughput ]]; then
@@ -188,15 +195,20 @@ jobs:
             parameters=(--duration-seconds "${DURATION_SECONDS}" --concurrency "${CONCURRENCY}")
           fi
           mkdir "${RUNNER_TEMP}/results"
+          status=0
           for run in $(seq "${RUNS}"); do
-            python3 orchestrator/run_benchmark.py "${SCENARIO}" "${parameters[@]}" \
-              --identity-file "${RUNNER_TEMP}/quic-perf" \
-              --server-host "${{ steps.nodes.outputs.server_ip }}" \
-              --client-host "${{ steps.nodes.outputs.client_ip }}" \
-              --server-implementation "${{ matrix.server_implementation }}" \
-              --client-implementation "${{ matrix.client_implementation }}" \
-              > "${RUNNER_TEMP}/results/${run}.json"
+            for variant in $(shuf -e ${QUIC_GO_VARIANTS}); do
+              python3 orchestrator/run_benchmark.py "${SCENARIO}" "${parameters[@]}" \
+                --identity-file "${RUNNER_TEMP}/quic-perf" \
+                --server-host "${{ steps.nodes.outputs.server_ip }}" \
+                --client-host "${{ steps.nodes.outputs.client_ip }}" \
+                --server-implementation "${{ matrix.server_implementation }}" \
+                --client-implementation "${{ matrix.client_implementation }}" \
+                --quic-go-variant "${variant}" \
+                > "${RUNNER_TEMP}/results/${run}-${variant}.json" || status=1
+            done
           done
+          exit "${status}"
 
       - name: Upload benchmark result
         if: always()
