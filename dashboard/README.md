@@ -40,7 +40,7 @@ python3 dashboard/synthetic_data.py                       # clones quic-go into 
 python3 dashboard/synthetic_data.py --quic-go ../quic-go  # uses an existing clone and its origin/master
 ```
 
-The made-up numbers include a receiver regression and its fix, a sender gain, a handshake gain on the server side and a receiver gain. Each is bisected by runs started by hand, on short-RTT throughput or on handshakes. They also include version changes on the images, a missed stretch of nights, a night without a long-RTT run, a night without handshakes, and a night where every short-RTT MsQuic ← quic-go transfer failed. `--quicly` adds quicly as a third implementation.
+The made-up numbers include a receiver regression and its fix, a sender gain, a handshake gain on the server side and a receiver gain. Each is bisected by runs started by hand, on short-RTT throughput or on handshakes. They also include version changes on the images, a missed stretch of nights, a night without a long-RTT run, a night without handshakes, and a night where every short-RTT MsQuic ← quic-go transfer failed. `--quicly` adds quicly as a third implementation. To show it, add its pairings to `site/app.js`.
 
 ## data.json
 
@@ -63,8 +63,6 @@ The made-up numbers include a receiver regression and its fix, a sender gain, a 
   - `runs[i]` is null where the test didn't run at that commit, and the lines pass over it.
   - `series[pairing][i]` is null where a run didn't measure that pairing, which leaves a gap. Pairings are `client<-server`. `v` holds the successful results, in Gbit/s or handshakes/s, and `failed` counts the failed ones.
 - `synthetic` is true only for made-up data.
-
-The page checks the file when it loads it and shows an error rather than a broken chart.
 
 ## Third-party code
 

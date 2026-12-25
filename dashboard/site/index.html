@@ -7,63 +7,65 @@
 <meta name="description" content="Throughput and handshake rates of quic-go's master branch, measured against MsQuic on Azure.">
 <link rel="icon" href="data:,">
 <style>
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#10191e);--card:light-dark(#f3f6f8,#172731);--ink:light-dark(#121212,#e6ecef);--mute:light-dark(#5a6066,#9aa8b0);
---rule:light-dark(#d5dce0,#2b3a43);--red:light-dark(#e3120b,#ff6a5f);--slate:light-dark(#2e6f8e,#86bcd6);--amber:light-dark(#a35f00,#ffb547);
---qg:light-dark(#b35300,#ff9d47);--p1:light-dark(#1f6fb4,#6fb5ec);--p2:light-dark(#237a40,#62cf86);--p3:light-dark(#8a4bc0,#c39ef0);--p4:light-dark(#b8326e,#f08cb8);--p5:light-dark(#6b6b00,#d0d066)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:1240px;margin:0 auto;padding:22px max(4vw,16px) 40px}
-a{color:var(--slate)}
-.tab{display:inline-block;background:var(--red);color:light-dark(#fff,#10191e);font-weight:600;font-size:14px;padding:3px 10px}
-h1{font-size:clamp(28px,4vw,40px);line-height:1.1;font-weight:650;margin:10px 0 4px}
-h2{font-size:22px;line-height:1.25;font-weight:650;margin:0}
-.note{color:var(--mute);font-size:14px;margin:0}
-.synth{display:inline-block;margin:10px 0 0;padding:4px 10px;border:1px solid var(--red);color:var(--red);font-size:14px;font-weight:600}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:12px 0 4px}
-.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
-.chk input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
-input:focus-visible,.c:focus-visible,a:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
-.status{font-size:14px;color:var(--mute);margin:0}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--slate);margin-right:6px}
-.dot.old{background:var(--amber)}
-section{margin-top:30px}
-.hd{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;border-top:2px solid var(--ink);padding-top:10px}
-.meta{font-size:14px;color:var(--mute)}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:10px}
-@media(max-width:1000px){.pair{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);padding:12px 12px 8px;position:relative}
-.card h3{font-size:15px;font-weight:600;margin:0 0 2px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.card h3 .u{font-size:13px;font-weight:400;color:var(--mute)}
-.c{height:300px;touch-action:pan-y pinch-zoom}
-.lk{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;margin:4px 0 2px}
-.tip table{border-collapse:collapse;margin-top:4px;font-variant-numeric:tabular-nums}
-.tip td{padding:1px 8px 1px 0;white-space:nowrap}
-.tip td+td{text-align:right}
-.ms{color:var(--mute)}
-.fail{color:var(--mute);font-size:15px;padding:40px 0}
-footer{margin-top:34px;border-top:1px solid var(--rule);padding-top:10px;font-size:14px;color:var(--mute)}
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #10191e);
+  --text: light-dark(#121212, #e6ecef);
+  --muted: light-dark(#5a6066, #9aa8b0);
+  --grid: light-dark(#d5dce0, #2b3a43);
+  --quic-go: light-dark(#b35300, #ff9d47);
+  --msquic: light-dark(#1f6fb4, #6fb5ec);
+  --warning: light-dark(#e3120b, #ff6a5f);
+}
+body {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+a { color: inherit; }
+h2 { margin: 40px 0 0; }
+h3 { margin: 10px 0 0; font-size: 16px; }
+p { margin: 0; color: var(--muted); }
+.warning { color: var(--warning); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr)); gap: 20px; }
+.chart { height: 320px; }
+footer { margin-top: 40px; color: var(--muted); }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <span class="tab">quic-go</span>
-    <h1>quic-go performance</h1>
-    <p class="note">Pairings read client ← server; in throughput tests the server sends.</p>
-    <p class="synth" id="synthetic" hidden>Synthetic data: quic-go's real commits, made-up numbers</p>
-    <div class="ctl"><label class="chk"><input type="checkbox" id="runs"> Every run</label></div>
-    <p class="status" id="status">Loading…</p>
-  </header>
+<h1>quic-go performance</h1>
+<p>Pairings read client ← server. In the throughput tests, the server sends.</p>
+<p id="synthetic" class="warning" hidden>Synthetic data: quic-go's real commits, made-up numbers</p>
+<p id="error" class="warning"></p>
 
-  <div id="tests"><noscript><p class="fail">This page needs JavaScript.</p></noscript></div>
-
-  <footer>
-    <span id="built"></span><span id="source">data from <a href="https://github.com/quic-go/perf-measurements">quic-go/perf-measurements</a></span> · <a href="https://github.com/quic-go/perf-dashboard#readme">how it's measured</a>
-  </footer>
+<h2>Throughput, short RTT (Gbit/s)</h2>
+<p>centralus → northcentralus, Standard_D8ps_v6, 3 GB download</p>
+<div class="charts">
+  <div><h3>quic-go as client</h3><div class="chart" data-test="tput-short" data-role="client"></div></div>
+  <div><h3>quic-go as server</h3><div class="chart" data-test="tput-short" data-role="server"></div></div>
 </div>
+
+<h2>Throughput, long RTT (Gbit/s)</h2>
+<p>westus2 → westus3, Standard_D8ps_v6, 3 GB download</p>
+<div class="charts">
+  <div><h3>quic-go as client</h3><div class="chart" data-test="tput-long" data-role="client"></div></div>
+  <div><h3>quic-go as server</h3><div class="chart" data-test="tput-long" data-role="server"></div></div>
+</div>
+
+<h2>Handshakes per second</h2>
+<p>westus2, Standard_D2ps_v6, 32 concurrent handshakes for 12 s</p>
+<div class="charts">
+  <div><h3>quic-go as client</h3><div class="chart" data-test="hs" data-role="client"></div></div>
+  <div><h3>quic-go as server</h3><div class="chart" data-test="hs" data-role="server"></div></div>
+</div>
+
+<footer>
+  Built <span id="built"></span> from <a href="https://github.com/quic-go/perf-measurements">quic-go/perf-measurements</a> ·
+  <a href="https://github.com/quic-go/perf-dashboard#readme">How it's measured</a>
+</footer>
 
 <script src="echarts.min.js"></script>
 <script src="app.js"></script>
