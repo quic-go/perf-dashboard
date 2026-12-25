@@ -49,6 +49,7 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 <h1>quic-go performance</h1>
 <p>Pairings read client ← server. In the throughput tests, the server sends.</p>
 <label><input type="checkbox" id="every-run"> Every run</label>
+<p id="latest"></p>
 <p id="error"></p>
 
 <h2>Throughput, short RTT <small>centralus → northcentralus · Standard_D8ps_v6 · 3 GB download</small></h2>
@@ -88,7 +89,7 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 </div>
 
 <footer>
-  Built <span id="built"></span> from <a href="https://github.com/quic-go/perf-measurements">quic-go/perf-measurements</a> ·
+  Built <span id="built"></span> ·
   <a href="https://github.com/quic-go/perf-dashboard#readme">How it's measured</a>
 </footer>
 

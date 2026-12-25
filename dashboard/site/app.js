@@ -107,12 +107,21 @@ function openCommitsOnClick(chart, points) {
   });
 }
 
+function showLatestResult(points) {
+  const {sha, measured, go, msquic} = points.sort((a, b) => a.measured < b.measured ? -1 : 1).at(-1);
+  document.querySelector('#latest').innerHTML = `
+    Latest result: <a href="${QUIC_GO}/commit/${sha}">${sha.slice(0, 7)}</a>, measured ${measured} ·
+    ${go} · MsQuic ${msquic.slice(0, 7)}`;
+}
+
 async function main() {
   const response = await fetch('data.json', {cache: 'no-cache'});
   if (!response.ok) throw new Error(`HTTP status ${response.status}`);
   const data = await response.json();
 
   document.querySelector('#built').textContent = data.built;
+  const allPoints = Object.values(data.tests).flat();
+  if (allPoints.length) showLatestResult(allPoints);
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
     const points = data.tests[test];

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DATA_JSON = Path(__file__).parent / "site" / "data.json"
+TIME_FORMAT = "%Y-%m-%d %H:%M UTC"
 
 # What the dashboard shows. Results from other machines or regions, or with other
 # parameters, are skipped. site/index.html describes these setups, too.
@@ -116,7 +117,9 @@ def build(reports, history):
             else:
                 i = position[server_versions["quic-go"]["commit"]]
                 point = points[test].setdefault(i, {**history[i], "results": {}})
-                # If a commit was measured more than once, these are the last run's versions.
+                # If a commit was measured more than once, these are from the last run.
+                started_at = datetime.fromisoformat(result["started_at"])
+                point["measured"] = started_at.strftime(TIME_FORMAT)
                 point["go"] = server_versions["quic-go"]["go_version"]
                 point["msquic"] = server_versions["msquic"]["commit"]
                 pairing = point["results"].setdefault(
@@ -140,7 +143,7 @@ def main():
     args = parser.parse_args()
 
     tests, skipped = build(read_reports(args.measurements), read_history(args.quic_go))
-    built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    built = datetime.now(timezone.utc).strftime(TIME_FORMAT)
     DATA_JSON.write_text(json.dumps({"built": built, "tests": tests}))
 
     for name, points in tests.items():

@@ -74,6 +74,7 @@ class BuildTest(unittest.TestCase):
             [
                 {
                     **HISTORY[0],
+                    "measured": "2026-12-20 03:01 UTC",
                     "go": "go1.27.5",
                     "msquic": "2222",
                     "results": {
@@ -82,6 +83,7 @@ class BuildTest(unittest.TestCase):
                 },
                 {
                     **HISTORY[2],
+                    "measured": "2026-12-20 03:00 UTC",
                     "go": "go1.27.5",
                     "msquic": "1111",
                     "results": {"quic-go<-msquic": {"values": [1.235], "failed": 0}},
