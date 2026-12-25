@@ -27,7 +27,7 @@ function format(value) {
 
 function describeResult(result) {
   if (!result) return 'not measured';
-  const {v: values, failed = 0} = result;
+  const {values, failed} = result;
   if (!values.length) return `${failed} failed`;
   const range = `${format(Math.min(...values))} to ${format(Math.max(...values))}`;
   const failures = failed ? `, ${failed} failed` : '';
@@ -43,20 +43,7 @@ function tooltip(point, pairings) {
     <b>${point.sha.slice(0, 7)}</b> ${point.date}<br>
     ${echarts.format.encodeHTML(point.subject)}
     <table>${rows.join('')}</table>
-    Go ${point.versions.go}, MsQuic ${point.versions.msquic}`;
-}
-
-// The commits that a test measured, oldest first, each with its results by pairing.
-function pointsOf(data, test) {
-  const {runs, series} = data.tests[test];
-  const points = [];
-  data.commits.forEach((commit, i) => {
-    if (!runs[i]) return; // the test didn't run at this commit
-    const results = {};
-    for (const pairing in series) results[pairing] = series[pairing][i];
-    points.push({...commit, versions: runs[i].env, results});
-  });
-  return points;
+    ${point.go}, MsQuic ${point.msquic.slice(0, 7)}`;
 }
 
 function drawChart(element, points, pairings) {
@@ -85,7 +72,7 @@ function drawChart(element, points, pairings) {
       symbol: 'circle',
       showAllSymbol: true,
       emphasis: {disabled: true},
-      data: points.map(({results}) => results[pairing]?.v.length ? median(results[pairing].v) : null),
+      data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
     })),
   });
   window.addEventListener('resize', () => chart.resize());
@@ -105,12 +92,12 @@ async function main() {
   if (!response.ok) throw new Error(`HTTP status ${response.status}`);
   const data = await response.json();
 
-  document.querySelector('#synthetic').hidden = !data.synthetic;
   document.querySelector('#built').textContent = data.built;
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
-    if (data.tests[test]) {
-      drawChart(element, pointsOf(data, test), PAIRINGS[role]);
+    const points = data.tests[test];
+    if (points.length) {
+      drawChart(element, points, PAIRINGS[role]);
     } else {
       element.textContent = 'No results yet';
     }
