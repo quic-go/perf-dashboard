@@ -28,6 +28,6 @@ jobs:
             echo "quic-go has no new commits."
             exit 0
           fi
-          gh workflow run throughput.yml -f runs=5 -f server_location="azure / centralus" -f client_location="azure / northcentralus"
-          gh workflow run throughput.yml -f runs=5 -f server_location="azure / westus2" -f client_location="azure / westus3"
+          gh workflow run throughput.yml -f runs=10 -f server_location="azure / centralus" -f client_location="azure / northcentralus"
+          gh workflow run throughput.yml -f runs=10 -f server_location="azure / westus2" -f client_location="azure / westus3"
           gh workflow run handshake.yml -f runs=5 -f location="azure / westus2"
