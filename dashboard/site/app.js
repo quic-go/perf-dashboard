@@ -1,0 +1,147 @@
+'use strict';
+
+const QUIC_GO = 'https://github.com/quic-go/quic-go';
+
+const STYLES = {
+  'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--orange)'},
+  'quic-go<-msquic': {name: 'quic-go ← MsQuic', color: 'var(--blue)'},
+  'msquic<-quic-go': {name: 'MsQuic ← quic-go', color: 'var(--blue)'},
+  'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--teal)'},
+};
+
+// The pairings in each chart, by quic-go's role.
+const PAIRINGS = {
+  client: ['quic-go<-quic-go', 'quic-go<-msquic', 'msquic<-msquic'],
+  server: ['quic-go<-quic-go', 'msquic<-quic-go', 'msquic<-msquic'],
+};
+
+function median(values) {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function format(value) {
+  return value.toLocaleString('en', {maximumSignificantDigits: 3});
+}
+
+function describeResult(result) {
+  if (!result) return 'not measured';
+  const {values, failed} = result;
+  if (!values.length) return `${failed} failed`;
+  const range = `${format(Math.min(...values))} to ${format(Math.max(...values))}`;
+  const failures = failed ? `, ${failed} failed` : '';
+  return `<b>${format(median(values))}</b> (n=${values.length}, ${range}${failures})`;
+}
+
+function tooltip(point, pairings) {
+  const rows = pairings.map(pairing => {
+    const {name, color} = STYLES[pairing];
+    return `<tr><td style="color: ${color}">${name}</td><td>${describeResult(point.results[pairing])}</td></tr>`;
+  });
+  return `
+    <b>${point.sha.slice(0, 7)}</b> ${point.date}<br>
+    ${echarts.format.encodeHTML(point.subject)}
+    <table>${rows.join('')}</table>
+    ${point.go}, MsQuic ${point.msquic.slice(0, 7)}`;
+}
+
+function drawChart(chart, points, pairings) {
+  const hasRoomForLabels = chart.getWidth() > 450; // next to the lines, otherwise there's a legend
+  const lines = pairings.map(pairing => ({
+    type: 'line',
+    ...STYLES[pairing],
+    symbol: 'circle',
+    symbolSize: 5,
+    showAllSymbol: true,
+    emphasis: {disabled: true}, // ECharts can't compute hover colors from CSS variables
+    endLabel: {
+      show: hasRoomForLabels,
+      color: 'inherit',
+      formatter: ({seriesName, value}) => `${seriesName} {bold|${format(value)}}`,
+      rich: {bold: {fontWeight: 'bold'}},
+    },
+    labelLayout: {x: chart.getWidth() - 160, moveOverlap: 'shiftY'},
+    data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
+  }));
+  const runs = pairings.map(pairing => ({
+    type: 'scatter',
+    ...STYLES[pairing],
+    symbolSize: 4,
+    itemStyle: {opacity: 0.4},
+    emphasis: {disabled: true},
+    data: points.flatMap(({results}, i) => (results[pairing]?.values ?? []).map(value => [i, value])),
+  }));
+  const everyRun = document.querySelector('#every-run').checked;
+
+  chart.setOption({
+    animation: false,
+    aria: {enabled: true},
+    textStyle: {fontFamily: 'system-ui, sans-serif'},
+    grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 20, bottom: hasRoomForLabels ? 0 : 70},
+    legend: {show: !hasRoomForLabels, selectedMode: false, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
+    xAxis: {type: 'category', data: points.map(point => point.date), axisLabel: {color: 'var(--muted)'}},
+    yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: {lineStyle: {type: 'solid'}},
+      confine: true,
+      extraCssText: 'white-space: normal',
+      backgroundColor: 'var(--background)',
+      textStyle: {color: 'var(--text)'},
+      formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
+    },
+    series: everyRun ? [...lines, ...runs] : lines,
+  }, {notMerge: true});
+}
+
+// A click anywhere in the plot opens the commits since the previous point on GitHub.
+function openCommitsOnClick(chart, points) {
+  // chart.on('click') would only fire on the points themselves.
+  chart.getZr().on('click', ({offsetX, offsetY}) => {
+    if (matchMedia('(hover: none)').matches) return; // on a touch screen, a tap shows the tooltip
+    if (!chart.containPixel('grid', [offsetX, offsetY])) return;
+    const i = chart.convertFromPixel({xAxisIndex: 0}, offsetX);
+    const {sha} = points[i];
+    window.open(i > 0 ? `${QUIC_GO}/compare/${points[i - 1].sha}...${sha}` : `${QUIC_GO}/commit/${sha}`);
+  });
+}
+
+function showLatestResult(points) {
+  const {sha, measured, go, msquic} = points.sort((a, b) => a.measured < b.measured ? -1 : 1).at(-1);
+  document.querySelector('#latest').innerHTML = `
+    Latest result: <a href="${QUIC_GO}/commit/${sha}">${sha.slice(0, 7)}</a>, measured ${measured} ·
+    ${go} · MsQuic ${msquic.slice(0, 7)}`;
+}
+
+async function main() {
+  const response = await fetch('data.json', {cache: 'no-cache'});
+  if (!response.ok) throw new Error(`HTTP status ${response.status}`);
+  const data = await response.json();
+
+  document.querySelector('#built').textContent = data.built;
+  const allPoints = Object.values(data.tests).flat();
+  if (allPoints.length) showLatestResult(allPoints);
+  for (const element of document.querySelectorAll('.chart')) {
+    const {test, role} = element.dataset;
+    const points = data.tests[test];
+    if (!points.length) {
+      element.textContent = 'No results yet';
+      continue;
+    }
+    // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
+    const chart = echarts.init(element, null, {renderer: 'svg'});
+    const draw = () => drawChart(chart, points, PAIRINGS[role]);
+    draw();
+    openCommitsOnClick(chart, points);
+    document.querySelector('#every-run').addEventListener('change', draw);
+    window.addEventListener('resize', () => {
+      chart.resize();
+      draw();
+    });
+  }
+}
+
+main().catch(error => {
+  document.querySelector('#error').textContent = `Could not load the results: ${error.message}`;
+});

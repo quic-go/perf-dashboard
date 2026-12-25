@@ -1,0 +1,149 @@
+import copy
+import unittest
+
+from build_dashboard import build
+
+HISTORY = [
+    {"sha": sha, "date": "2026-12-20", "subject": f"change {sha}"} for sha in "abc"
+]
+
+
+def report(commit, results, run=1, msquic="1111"):
+    """A short-RTT report. Results are (client, server, Gbit/s or None if failed)."""
+    versions = {
+        "quic-go": {"commit": commit, "go_version": "go1.27.5"},
+        "msquic": {"commit": msquic},
+    }
+    return {
+        "run": {"id": run},
+        "nodes": {
+            "server": {"region": "centralus", "machine_type": "Standard_D8ps_v6"},
+            "client": {"region": "northcentralus", "machine_type": "Standard_D8ps_v6"},
+        },
+        "results": [
+            {
+                "test": "throughput",
+                "client_implementation": client,
+                "server_implementation": server,
+                "started_at": f"2026-12-20T03:0{i}:00+00:00",
+                "status": "failed" if rate is None else "success",
+                "qlog": False,
+                "parameters": {"download_bytes": 3_000_000_000},
+                "build_info": {
+                    "server": {"implementations": copy.deepcopy(versions)},
+                    "client": {"implementations": copy.deepcopy(versions)},
+                },
+                "measurements": rate and {"bits_per_second": rate * 1e9},
+            }
+            for i, (client, server, rate) in enumerate(results)
+        ],
+    }
+
+
+def handshake_report(commit, handshakes_per_second):
+    r = report(commit, [("quic-go", "quic-go", 1.0)])
+    for node in r["nodes"].values():
+        node.update(region="westus2", machine_type="Standard_D2ps_v6")
+    r["results"][0].update(
+        test="handshake",
+        parameters={"concurrency": 32, "duration_seconds": 12},
+        measurements={"handshakes_per_second": handshakes_per_second},
+    )
+    return r
+
+
+class BuildTest(unittest.TestCase):
+    def test_points(self):
+        tests, skipped = build(
+            [
+                report("c", [("quic-go", "msquic", 1.23456)], run=1),
+                report("a", [("quic-go", "quic-go", 1.1)], run=2),
+                report(
+                    "a",
+                    [("quic-go", "quic-go", None), ("quic-go", "quic-go", 1.2)],
+                    run=3,
+                    msquic="2222",
+                ),
+                handshake_report("b", 955.25),
+            ],
+            HISTORY,
+        )
+        self.assertFalse(skipped)
+        self.assertEqual(
+            tests["tput-short"],
+            [
+                {
+                    **HISTORY[0],
+                    "measured": "2026-12-20 03:01 UTC",
+                    "go": "go1.27.5",
+                    "msquic": "2222",
+                    "results": {
+                        "quic-go<-quic-go": {"values": [1.1, 1.2], "failed": 1}
+                    },
+                },
+                {
+                    **HISTORY[2],
+                    "measured": "2026-12-20 03:00 UTC",
+                    "go": "go1.27.5",
+                    "msquic": "1111",
+                    "results": {"quic-go<-msquic": {"values": [1.235], "failed": 0}},
+                },
+            ],
+        )
+        self.assertEqual(tests["tput-long"], [])
+        self.assertEqual(
+            tests["hs"][0]["results"],
+            {"quic-go<-quic-go": {"values": [955.2], "failed": 0}},
+        )
+
+    def test_skipped_results(self):
+        pairing = [("quic-go", "quic-go", 1.0)]
+        region = report("a", pairing, run=1)
+        region["nodes"]["client"]["region"] = "westus3"
+        machine = report("a", pairing, run=2)
+        machine["nodes"]["server"]["machine_type"] = "Standard_D2ps_v6"
+        download = report("a", pairing, run=3)
+        download["results"][0]["parameters"]["download_bytes"] = 1_000_000_000
+        qlog = report("a", pairing, run=4)
+        qlog["results"][0]["qlog"] = True
+        unreachable = report("a", [("quic-go", "quic-go", None)], run=5)
+        unreachable["results"][0]["build_info"] = {}
+        images = report("a", pairing, run=6)
+        build_info = images["results"][0]["build_info"]
+        build_info["client"]["implementations"]["msquic"]["commit"] = "2222"
+        branch = report("not on master", pairing, run=7)
+        tests, skipped = build(
+            [region, machine, download, qlog, unreachable, images, branch], HISTORY
+        )
+        self.assertEqual(tests, {"tput-short": [], "tput-long": [], "hs": []})
+        self.assertEqual(
+            skipped,
+            {
+                "other machines, regions or parameters": 3,
+                "qlogs captured": 1,
+                "failed before the benchmark started": 1,
+                "different images on the two nodes": 1,
+                "quic-go commit not on master": 1,
+            },
+        )
+
+    def test_rerun(self):
+        results = [("quic-go", "quic-go", 1.0), ("msquic", "msquic", None)]
+        first = report("a", results)
+        second = copy.deepcopy(first)
+        second["results"][1]["started_at"] = "2026-12-20T04:00:00+00:00"
+        second["results"][1]["status"] = "success"
+        second["results"][1]["measurements"] = {"bits_per_second": 4e9}
+        tests, skipped = build([first, second], HISTORY)
+        self.assertEqual(skipped, {"repeated in a rerun's report": 1})
+        self.assertEqual(
+            tests["tput-short"][0]["results"],
+            {
+                "quic-go<-quic-go": {"values": [1.0], "failed": 0},
+                "msquic<-msquic": {"values": [4.0], "failed": 1},
+            },
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
