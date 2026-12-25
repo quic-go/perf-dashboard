@@ -1,5 +1,5 @@
 data "google_compute_image" "runner" {
-  family  = "quic-perf-runner-${var.architecture}"
+  family  = "${var.image}-${var.architecture}"
   project = var.gcp_project_id
 }
 

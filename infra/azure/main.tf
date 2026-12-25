@@ -1,7 +1,7 @@
 data "azurerm_shared_image_version" "runner" {
   name                    = var.azure_image_version
   gallery_name            = "quicperfrunner"
-  image_name              = "quic-perf-runner-${var.architecture}"
+  image_name              = "${var.image}-${var.architecture}"
   resource_group_name     = var.azure_resource_group
   sort_versions_by_semver = true
 }

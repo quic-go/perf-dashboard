@@ -86,8 +86,8 @@ variable "ssh_public_keys_additional" {
 }
 
 locals {
-  image_name   = "quic-perf-runner-${var.architecture}-${formatdate("YYYYMMDDhhmmss", timestamp())}"
-  image_family = "quic-perf-runner-${var.architecture}"
+  image_family = "quic-perf-${var.quic_go_patches == "" ? "runner" : "experiment"}-${var.architecture}"
+  image_name   = "${local.image_family}-${formatdate("YYYYMMDDhhmmss", timestamp())}"
 
   quic_go_patches = var.quic_go_patches == "" ? [] : fileset(var.quic_go_patches, "*.patch")
 }
@@ -166,7 +166,7 @@ source "azure-arm" "ubuntu" {
     image_name     = local.image_family
     image_version  = format("%s.%d.0", formatdate("YYYYMMDD", timestamp()), formatdate("hhmmss", timestamp()))
   }
-  shared_gallery_image_version_exclude_from_latest = true
+  shared_gallery_image_version_exclude_from_latest = var.quic_go_patches == ""
 
   os_type         = "Linux"
   image_publisher = "Canonical"
@@ -181,7 +181,7 @@ source "azure-arm" "ubuntu" {
   # The workflow retains and publishes the gallery version after a successful build.
   azure_tags = {
     ManagedBy       = "packer"
-    PackerLifecycle = "temporary"
+    PackerLifecycle = var.quic_go_patches == "" ? "temporary" : "retained"
   }
 }
 
