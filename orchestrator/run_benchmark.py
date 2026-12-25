@@ -47,6 +47,7 @@ def main() -> int:
     common.add_argument(
         "--client-implementation", choices=("quic-go", "msquic"), required=True
     )
+    common.add_argument("--quic-go-variant", default="master")
     commands = parser.add_subparsers(dest="test", required=True)
     throughput = commands.add_parser("throughput", parents=[common])
     throughput.add_argument(
@@ -63,11 +64,11 @@ def main() -> int:
 
     qlog_dir = os.environ.get("QLOGDIR")
     implementations = {
-        "quic-go": QuicGoImplementation,
-        "msquic": MsQuicImplementation,
+        "quic-go": QuicGoImplementation(args.quic_go_variant),
+        "msquic": MsQuicImplementation(),
     }
-    server_implementation = implementations[args.server_implementation]()
-    client_implementation = implementations[args.client_implementation]()
+    server_implementation = implementations[args.server_implementation]
+    client_implementation = implementations[args.client_implementation]
 
     match args.test:
         case "throughput":
@@ -84,6 +85,7 @@ def main() -> int:
         "test": args.test,
         "client_implementation": args.client_implementation,
         "server_implementation": args.server_implementation,
+        "quic_go_variant": args.quic_go_variant,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "status": "failed",
         "parameters": parameters,

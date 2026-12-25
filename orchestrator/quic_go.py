@@ -41,8 +41,13 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
 
 
 class QuicGoImplementation(QuicImplementation):
+    def __init__(self, variant: str) -> None:
+        self.binary = "/opt/quic-go/perf/quic-go-perf"
+        if variant != "master":
+            self.binary += f"-{variant}"
+
     def server_command(self, test: str) -> tuple[str, ...]:
-        return ("/opt/quic-go/perf/quic-go-perf", "server", "--address=0.0.0.0:4433")
+        return (self.binary, "server", "--address=0.0.0.0:4433")
 
     def collect_qlog(self, node: SSHNode, destination: Path) -> None:
         with destination.open("wb") as archive:
@@ -61,7 +66,7 @@ class QuicGoImplementation(QuicImplementation):
     ) -> ThroughputResult:
         completed = client.run(
             (
-                "/opt/quic-go/perf/quic-go-perf",
+                self.binary,
                 "throughput",
                 f"--address={server_address}:4433",
                 f"--download-bytes={download_bytes}",
@@ -82,7 +87,7 @@ class QuicGoImplementation(QuicImplementation):
     ) -> HandshakeResult:
         completed = client.run(
             (
-                "/opt/quic-go/perf/quic-go-perf",
+                self.binary,
                 "handshake",
                 f"--address={server_address}:4433",
                 f"--concurrency={concurrency}",

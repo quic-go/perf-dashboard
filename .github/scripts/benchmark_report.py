@@ -22,6 +22,7 @@ document = {
     "results": [
         json.loads(path.read_text())
         for path in sorted(args.artifacts.glob("benchmark-result-*/*.json"))
+        if path.stat().st_size > 0
     ],
 }
 for role in ("server", "client"):
