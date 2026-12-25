@@ -104,7 +104,9 @@ function drawChart(chart, points, pairings, tooltipPosition) {
       axisPointer: {lineStyle: {type: 'solid'}},
       enterable: true, // so that the link can be clicked
       transitionDuration: 0,
-      extraCssText: 'white-space: normal; max-width: min(100%, 380px)',
+      // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
+      // Without the transform, it's measured in the chart's top left corner.
+      extraCssText: 'white-space: normal; overflow-wrap: break-word; max-width: min(100%, 380px); transform: none',
       backgroundColor: 'var(--background)',
       textStyle: {color: 'var(--text)'},
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
