@@ -5,12 +5,16 @@ from pathlib import Path
 
 
 def print_comparison(variants):
-    print("""
-| quic-go | Succeeded | Mean (Mbit/s) | Median (Mbit/s) | vs. master (± 2 standard errors) |
+    # Handshake rates only vary by about 1% between runs.
+    unit, digits = ("handshakes/s", 1) if handshake else ("Mbit/s", 0)
+    print(f"""
+| quic-go | Succeeded | Mean ({unit}) | Median ({unit}) | vs. master (± 2 standard errors) |
 | --- | ---: | ---: | ---: | ---: |""")
     rates = {
         variant: [
-            result["measurements"]["bits_per_second"] / 1_000_000
+            result["measurements"]["handshakes_per_second"]
+            if handshake
+            else result["measurements"]["bits_per_second"] / 1_000_000
             for result in results
             if result["status"] == "success"
         ]
@@ -24,10 +28,10 @@ def print_comparison(variants):
         if variant != "master" and len(values) > 1 and len(master) > 1:
             error = statistics.variance(values) / len(values)
             error += statistics.variance(master) / len(master)
-            change = f"{means[variant] / means['master'] - 1:+.0%} ± {2 * error**0.5 / means['master']:.0%}"
+            change = f"{means[variant] / means['master'] - 1:+.{digits}%} ± {2 * error**0.5 / means['master']:.{digits}%}"
         print(
-            f"| {variant} | {len(values)} of {len(variants[variant])} | {means[variant]:,.0f} | "
-            f"{statistics.median(values or [0]):,.0f} | {change} |"
+            f"| {variant} | {len(values)} of {len(variants[variant])} | {means[variant]:,.{digits}f} | "
+            f"{statistics.median(values or [0]):,.{digits}f} | {change} |"
         )
 
 
