@@ -10,6 +10,8 @@ from quic_implementation import (
     ThroughputResult,
 )
 
+TLS = {"key_exchange": "X25519MLKEM768", "cipher_suite": "TLS_AES_128_GCM_SHA256"}
+
 
 def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
     for line in output.splitlines():
@@ -77,6 +79,18 @@ class QuicGoImplementation(QuicImplementation):
         output = completed.stdout + completed.stderr
         print("Client output:", output, sep="\n", file=sys.stderr, end="")
         return _parse_result(output, "throughput")
+
+    def check_tls(self, client: SSHNode, server_address: str) -> None:
+        output = client.run(
+            f"env -u QLOGDIR {self.binary} throughput --download-bytes=1 "
+            f"--address={server_address}:4433",
+            capture_output=True,
+            timeout=30,
+        ).stdout
+        result = json.loads(output.splitlines()[-1])
+        negotiated = result.get("keyExchange"), result.get("cipherSuite")
+        if negotiated != tuple(TLS.values()):
+            raise ValueError(f"expected {TLS}, got {negotiated}")
 
     def run_handshake_test(
         self,

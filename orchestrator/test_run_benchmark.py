@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 from msquic import MsQuicImplementation
 from msquic import _parse_result as parse_msquic_result
+from quic_go import QuicGoImplementation
 from quic_go import _parse_result as parse_quic_go_result
 from quic_implementation import HandshakeResult, SSHNode, ThroughputResult
 from run_benchmark import main
@@ -64,7 +65,13 @@ class RunBenchmarkTest(unittest.TestCase):
         record = json.loads(output.getvalue())
         self.assertEqual(record["status"], "failed")
         self.assertNotIn("measurements", record)
-        self.assertEqual(record["parameters"], {"download_bytes": 3_000_000_000})
+        self.assertEqual(record["parameters"]["download_bytes"], 3_000_000_000)
+
+    def test_unexpected_key_exchange(self) -> None:
+        client = Mock()
+        client.run.return_value.stdout = '{"keyExchange": "X25519"}'
+        with self.assertRaisesRegex(ValueError, "got .'X25519'"):
+            QuicGoImplementation("master").check_tls(client, "server")
 
     def test_handshakes(self) -> None:
         quic_go_output = (

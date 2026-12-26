@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from msquic import MsQuicImplementation
-from quic_go import QuicGoImplementation
+from quic_go import TLS, QuicGoImplementation
 from quic_implementation import SSHNode
 
 
@@ -88,7 +88,7 @@ def main() -> int:
         "quic_go_variant": args.quic_go_variant,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "status": "failed",
-        "parameters": parameters,
+        "parameters": parameters | TLS,
         "qlog": bool(qlog_dir),
         "build_info": {},
     }
@@ -137,6 +137,9 @@ def main() -> int:
                         )
                     case _:
                         raise ValueError(f"unsupported benchmark: {args.test}")
+                # The server decides which key exchange and cipher suite are used, so
+                # quic-go's client can check them for MsQuic's client as well.
+                implementations["quic-go"].check_tls(client, address)
             finally:
                 server_implementation.stop_server(server)
                 if qlog_dir:
