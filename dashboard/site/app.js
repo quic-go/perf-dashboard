@@ -21,6 +21,20 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+// The 95% confidence interval of the median: the range between two of the runs, equally far from both ends.
+// It doesn't assume any distribution. With fewer than 6 runs, even the full range falls short of 95%.
+function confidenceInterval(values) {
+  const sorted = values.toSorted((a, b) => a - b);
+  const n = sorted.length;
+  let probability = 0.5 ** n; // that exactly i runs are below the true median
+  let total = probability; // that at most i runs are
+  for (let i = 0; ; i++) {
+    probability *= (n - i) / (i + 1);
+    total += probability;
+    if (total > 0.025) return [sorted[i], sorted[n - 1 - i]];
+  }
+}
+
 function format(value) {
   return value.toLocaleString('en', {maximumSignificantDigits: 3});
 }
@@ -81,6 +95,25 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     labelLayout: {x: chart.getWidth() - 160, moveOverlap: 'shiftY'},
     data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
   }));
+  const errorBars = pairings.map(pairing => ({
+    type: 'custom',
+    ...STYLES[pairing],
+    encode: {x: 0, y: [1, 2]},
+    z: 1, // below the lines
+    silent: true,
+    data: points.flatMap(({results}, i) =>
+      results[pairing]?.values.length > 1 ? [[i, ...confidenceInterval(results[pairing].values)]] : []),
+    renderItem(params, api) {
+      const [x, low] = api.coord([api.value(0), api.value(1)]);
+      const [, high] = api.coord([api.value(0), api.value(2)]);
+      return {
+        type: 'path',
+        emphasisDisabled: true, // see above, custom series set it here
+        shape: {pathData: `M${x - 4},${low}h8m-4,0V${high}m-4,0h8`},
+        style: {stroke: STYLES[pairing].color, fill: 'none', lineWidth: 1.5, opacity: 0.6},
+      };
+    },
+  }));
   const runs = pairings.map(pairing => ({
     type: 'scatter',
     ...STYLES[pairing],
@@ -101,7 +134,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
-      axisPointer: {lineStyle: {type: 'solid'}},
+      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--grid)'}}, // behind the error bars
       enterable: true, // so that the link can be clicked
       transitionDuration: 0,
       // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
@@ -112,7 +145,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
       position: tooltipPosition,
     },
-    series: everyRun ? [...lines, ...runs] : lines,
+    series: [...lines, ...errorBars, ...(everyRun ? runs : [])],
   }, {notMerge: true});
 }
 
