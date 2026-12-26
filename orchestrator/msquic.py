@@ -8,6 +8,12 @@ from quic_implementation import (
     ThroughputResult,
 )
 
+_SECNETPERF = (
+    "env",
+    "OPENSSL_CONF=/opt/msquic/openssl.cnf",  # only enables X25519MLKEM768
+    "/opt/msquic/build/bin/Release/secnetperf",
+)
+
 
 def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
     if test == "handshake":
@@ -38,9 +44,11 @@ class MsQuicImplementation(QuicImplementation):
         command = (
             "stdbuf",
             "-oL",
-            "/opt/msquic/build/bin/Release/secnetperf",
+            *_SECNETPERF,
             "-exec:maxtput",
             "-bind:0.0.0.0",
+            # Only AES-128-GCM, which quic-go's server uses. MsQuic prefers AES-256-GCM.
+            "-cipher:1",
         )
         if test == "throughput":
             # Print each connection's statistics when it closes. In handshake
@@ -64,7 +72,7 @@ class MsQuicImplementation(QuicImplementation):
             raise ValueError("MsQuic cannot represent this download size exactly")
         completed = client.run(
             (
-                "/opt/msquic/build/bin/Release/secnetperf",
+                *_SECNETPERF,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-exec:maxtput",
@@ -89,7 +97,7 @@ class MsQuicImplementation(QuicImplementation):
     ) -> HandshakeResult:
         completed = client.run(
             (
-                "/opt/msquic/build/bin/Release/secnetperf",
+                *_SECNETPERF,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-scenario:hps",
