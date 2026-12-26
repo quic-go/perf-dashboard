@@ -14,6 +14,8 @@ class ThroughputResult:
     bytes: int
     duration_seconds: float
     bits_per_second: int
+    key_exchange: str | None = None
+    cipher_suite: str | None = None
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,8 @@ class HandshakeResult:
     handshakes: int | None = None
     failed_handshakes: int | None = None
     incomplete_handshakes: int | None = None
+    key_exchange: str | None = None
+    cipher_suite: str | None = None
 
 
 @dataclass(frozen=True)

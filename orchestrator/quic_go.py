@@ -25,6 +25,8 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
                         handshakes=result["handshakes"],
                         failed_handshakes=result["failedHandshakes"],
                         incomplete_handshakes=result["incompleteHandshakes"],
+                        key_exchange=result.get("keyExchange"),
+                        cipher_suite=result.get("cipherSuite"),
                     )
                 num_bytes = result["downloadBytes"]
                 duration = result["timeSeconds"]
@@ -34,6 +36,8 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
                     bytes=num_bytes,
                     duration_seconds=duration,
                     bits_per_second=round(num_bytes * 8 / duration),
+                    key_exchange=result.get("keyExchange"),
+                    cipher_suite=result.get("cipherSuite"),
                 )
         except (json.JSONDecodeError, KeyError, TypeError, ZeroDivisionError):
             continue
@@ -77,6 +81,20 @@ class QuicGoImplementation(QuicImplementation):
         output = completed.stdout + completed.stderr
         print("Client output:", output, sep="\n", file=sys.stderr, end="")
         return _parse_result(output, "throughput")
+
+    def get_key_exchange(self, client: SSHNode, server_address: str) -> str | None:
+        completed = client.run(
+            (
+                *("env", "-u", "QLOGDIR"),  # not part of the benchmark
+                self.binary,
+                "throughput",
+                f"--address={server_address}:4433",
+                "--download-bytes=1000",
+            ),
+            capture_output=True,
+            timeout=30,
+        )
+        return _parse_result(completed.stdout, "throughput").key_exchange
 
     def run_handshake_test(
         self,
