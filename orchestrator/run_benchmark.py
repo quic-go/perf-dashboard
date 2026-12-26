@@ -22,19 +22,23 @@ def _check_tls(
     # MsQuic doesn't report the key exchange. Capture the ServerHello of another
     # connection instead. A capture during the benchmark would affect the result.
     client.run(
-        "dumpcap -q -p -i any -f 'udp port 4433' -a duration:10 -w /tmp/tls.pcap "
+        "dumpcap -q -p -i any -f 'udp port 4433' -a duration:5 -w /tmp/tls.pcap "
         ">/dev/null 2>&1 </dev/null &",
         timeout=10,
     )
-    time.sleep(2)
+    time.sleep(2)  # wait for dumpcap to start
     implementation.run_throughput_test(client, server_address, 1_000)
-    output = client.run(
-        "sleep 1; pkill dumpcap; sleep 1; "
-        "tshark -r /tmp/tls.pcap -d udp.port==4433,quic -Y tls.handshake.type==2 "
-        "-T fields -e tls.handshake.extensions_key_share_group -e tls.handshake.ciphersuite",
-        capture_output=True,
-        timeout=60,
-    ).stdout
+    client.run("pidwait dumpcap", check=False, timeout=10)  # fails if it has exited
+    tshark = (
+        "tshark",
+        "-r", "/tmp/tls.pcap",
+        "-d", "udp.port==4433,quic",
+        "-Y", "tls.handshake.type==2",  # ServerHello
+        "-T", "fields",
+        "-e", "tls.handshake.extensions_key_share_group",
+        "-e", "tls.handshake.ciphersuite",
+    )  # fmt: skip
+    output = client.run(tshark, capture_output=True, timeout=60).stdout
     # The IANA code points of the values in TLS. Packets can be captured repeatedly.
     if set(output.splitlines()) != {"4588\t0x1301"}:
         raise ValueError(f"expected {TLS}, got {output!r}")
