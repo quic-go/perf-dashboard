@@ -7,7 +7,6 @@ on:
       - "dashboard/**"
       - ".github/workflows/dashboard.yml"
   pull_request:
-    branches: [ master ]
     paths: *paths
   workflow_run: # doesn't fire for the runs that the nightly workflow starts
     workflows: [ Run throughput benchmark, Run handshake benchmark ]
@@ -19,6 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
@@ -46,12 +46,23 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Add the reports of the sizing runs # same setup as the dashboard's, but never published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUNS: >-
+            42472087481 42472125740 42474377829 42474710630 42477382779
+            42477420712 42478982968 42480432745 42480787510 42482364916
+            42482603965 42484472684 42485101859 42486522863 42487020678
+            42488438086 42488971223 42490418812 42490816034 42492230128
+            43616641786 43617375423 43618890156 43620380921 43622721673
+            43624040818 43625539078 43626970502 43633427561 43634596297
+        run: printf '%s\n' ${RUNS} | xargs -P 8 -I{} gh run download {} --pattern 'benchmark-report-*' --dir measurements/{}
       - name: Test
         run: python3 -m unittest discover -s dashboard -v
       - name: Build
         run: python3 dashboard/build_dashboard.py measurements quic-go
       - name: Push the site to a separate branch # the web server pulls this branch
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
