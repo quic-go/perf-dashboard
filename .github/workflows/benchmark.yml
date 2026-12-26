@@ -207,6 +207,10 @@ jobs:
                 --client-implementation "${{ matrix.client_implementation }}" \
                 --quic-go-variant "${variant}" \
                 > "${RUNNER_TEMP}/results/${run}-${variant}.json" || status=1
+              # Azure limits UDP traffic to a public IP that stays above about 200,000 packets/s:
+              # https://www.cisco.com/c/en/us/td/docs/routers/sdwan/notes/azure-advisory/azure-advisory.html#throughput
+              # https://knowledge.catonetworks.com/docs/understanding-the-azure-protection-mechanism-related-to-azure-sites
+              sleep 10
             done
           done
           exit "${status}"
