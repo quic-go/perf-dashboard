@@ -94,7 +94,7 @@ locals {
 
 # The Docker image is only used for local development.
 source "docker" "ubuntu" {
-  image    = "ubuntu:24.04"
+  image    = "ubuntu:26.04"
   platform = "linux/${var.architecture}"
   commit   = true
 
@@ -110,7 +110,7 @@ source "amazon-ebs" "ubuntu" {
 
   source_ami_filter {
     filters = {
-      name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-${var.architecture}-server-*"
+      name                = "ubuntu/images/hvm-ssd-gp3/ubuntu-resolute-26.04-${var.architecture}-server-*"
       root-device-type    = "ebs"
       virtualization-type = "hvm"
     }
@@ -140,7 +140,7 @@ source "googlecompute" "ubuntu" {
   project_id = var.gcp_project_id
   zone       = var.architecture == "arm64" ? "us-central1-a" : "us-west1-b"
 
-  source_image_family = "ubuntu-2404-lts-${var.architecture}"
+  source_image_family = "ubuntu-2604-lts-${var.architecture}"
   image_name          = local.image_name
   image_family        = local.image_family
 
@@ -170,7 +170,7 @@ source "azure-arm" "ubuntu" {
 
   os_type         = "Linux"
   image_publisher = "Canonical"
-  image_offer     = "ubuntu-24_04-lts"
+  image_offer     = "ubuntu-26_04-lts"
   image_sku       = var.architecture == "arm64" ? "server-arm64" : "server"
   image_version   = "latest"
 
