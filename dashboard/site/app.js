@@ -22,17 +22,13 @@ function median(values) {
 }
 
 // The 95% confidence interval of the median: the range between two of the runs, equally far from both ends.
-// It doesn't assume any distribution. With fewer than 6 runs, even the full range falls short of 95%.
+// It doesn't assume any distribution of the runs. How many of them are below the true median follows
+// a binomial distribution, approximated here by a normal distribution with a standard deviation of sqrt(n)/2.
 function confidenceInterval(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const n = sorted.length;
-  let probability = 0.5 ** n; // that exactly i runs are below the true median
-  let total = probability; // that at most i runs are
-  for (let i = 0; ; i++) {
-    probability *= (n - i) / (i + 1);
-    total += probability;
-    if (total > 0.025) return [sorted[i], sorted[n - 1 - i]];
-  }
+  const i = Math.max(0, Math.floor((n - 1) / 2 - 1.96 * Math.sqrt(n) / 2));
+  return [sorted[i], sorted[n - 1 - i]];
 }
 
 function format(value) {
