@@ -97,8 +97,9 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     encode: {x: 0, y: [1, 2]},
     z: 1, // below the lines
     silent: true,
+    // With fewer than 5 runs, even the full range falls well short of 95%.
     data: points.flatMap(({results}, i) =>
-      results[pairing]?.values.length > 1 ? [[i, ...confidenceInterval(results[pairing].values)]] : []),
+      results[pairing]?.values.length >= 5 ? [[i, ...confidenceInterval(results[pairing].values)]] : []),
     renderItem(params, api) {
       const [x, low] = api.coord([api.value(0), api.value(1)]);
       const [, high] = api.coord([api.value(0), api.value(2)]);
