@@ -210,16 +210,6 @@ build {
     ]
   }
 
-  # Raise socket buffer limits to 16 MiB.
-  provisioner "shell" {
-    except = ["docker.ubuntu"]
-    inline = [
-      "set -eu",
-      "printf '%s\\n' 'net.core.rmem_max = 16777216' 'net.core.wmem_max = 16777216' | sudo tee /etc/sysctl.d/99-quic-perf.conf >/dev/null",
-      "sudo sysctl -p /etc/sysctl.d/99-quic-perf.conf",
-    ]
-  }
-
   provisioner "shell" {
     environment_vars = [
       "AUTHORIZED_SSH_PUBLIC_KEYS=${join("\n", concat([var.ssh_public_key_primary], var.ssh_public_keys_additional))}",
@@ -337,12 +327,22 @@ build {
     ]
   }
 
-  # Stage the auto-shutdown files in /tmp; the SSH user can't write to
-  # privileged paths directly, so the shell provisioner installs them.
+  # Stage the files in /tmp; the SSH user can't write to privileged paths
+  # directly, so the shell provisioners install them.
   provisioner "file" {
     except      = ["docker.ubuntu"]
     source      = "${path.root}/files/"
     destination = "/tmp/"
+  }
+
+  provisioner "shell" {
+    except = ["docker.ubuntu"]
+    inline = [
+      "set -eu",
+      "sudo install -o root -g root -m 0644 /tmp/99-socket-buffers.conf /etc/sysctl.d/99-socket-buffers.conf",
+      "rm /tmp/99-socket-buffers.conf",
+      "sudo sysctl -p /etc/sysctl.d/99-socket-buffers.conf",
+    ]
   }
 
   provisioner "shell" {
