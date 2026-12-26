@@ -6,9 +6,20 @@ from unittest.mock import Mock, patch
 
 from msquic import MsQuicImplementation
 from msquic import _parse_result as parse_msquic_result
+from quic_go import QuicGoImplementation
 from quic_go import _parse_result as parse_quic_go_result
 from quic_implementation import HandshakeResult, SSHNode, ThroughputResult
-from run_benchmark import main
+from run_benchmark import CIPHER_SUITE, KEY_EXCHANGE, main
+
+ARGS = [
+    "run_benchmark.py",
+    "throughput",
+    f"--identity-file={__file__}",
+    "--server-host=server",
+    "--client-host=client",
+    "--server-implementation=quic-go",
+    "--client-implementation=msquic",
+]
 
 
 class RunBenchmarkTest(unittest.TestCase):
@@ -29,32 +40,26 @@ class RunBenchmarkTest(unittest.TestCase):
     def test_downloads(self) -> None:
         quic_go_output = (
             "progress log\n"
-            '{"type":"final","downloadBytes":2000000,"timeSeconds":0.025,"downloadSeconds":0.02}\n'
+            '{"type":"final","downloadBytes":2000000,"timeSeconds":0.025,"downloadSeconds":0.02,'
+            '"keyExchange":"X25519MLKEM768","cipherSuite":"TLS_AES_128_GCM_SHA256"}\n'
         )
         self.assertEqual(
             parse_quic_go_result(quic_go_output, "throughput"),
-            ThroughputResult(2_000_000, 0.025, 640_000_000),
+            ThroughputResult(2_000_000, 0.025, 640_000_000, KEY_EXCHANGE, CIPHER_SUITE),
         )
         self.assertEqual(
             parse_msquic_result(
-                "Started!\nResult: Download 2000000 bytes @ 640000 kbps (25.000 ms).\n",
+                "Started!\nResult: Download 2000000 bytes @ 640000 kbps (25.000 ms).\n"
+                "Connection TLS Info:\n"
+                "  CipherSuite               0x1301\n",
                 "throughput",
             ),
-            ThroughputResult(2_000_000, 0.025, 640_000_000),
+            ThroughputResult(2_000_000, 0.025, 640_000_000, cipher_suite=CIPHER_SUITE),
         )
 
     def test_failure_record(self) -> None:
-        args = [
-            "run_benchmark.py",
-            "throughput",
-            f"--identity-file={__file__}",
-            "--server-host=server",
-            "--client-host=client",
-            "--server-implementation=quic-go",
-            "--client-implementation=msquic",
-        ]
         with (
-            patch("sys.argv", args),
+            patch("sys.argv", ARGS),
             patch.object(SSHNode, "wait_for_ssh", side_effect=TimeoutError),
             redirect_stdout(io.StringIO()) as output,
             self.assertRaises(TimeoutError),
@@ -64,7 +69,25 @@ class RunBenchmarkTest(unittest.TestCase):
         record = json.loads(output.getvalue())
         self.assertEqual(record["status"], "failed")
         self.assertNotIn("measurements", record)
-        self.assertEqual(record["parameters"], {"download_bytes": 3_000_000_000})
+        self.assertEqual(record["parameters"]["download_bytes"], 3_000_000_000)
+
+    def test_unexpected_key_exchange(self) -> None:
+        result = ThroughputResult(3_000_000_000, 1, 1, cipher_suite=CIPHER_SUITE)
+        with (
+            patch("sys.argv", ARGS),
+            patch("time.sleep"),
+            patch.object(SSHNode, "run", return_value=Mock(stdout="{}", returncode=0)),
+            patch.object(
+                MsQuicImplementation, "run_throughput_test", return_value=result
+            ),
+            patch.object(
+                QuicGoImplementation, "get_key_exchange", return_value="X25519"
+            ),
+            redirect_stdout(io.StringIO()) as output,
+            self.assertRaisesRegex(ValueError, "expected X25519MLKEM768"),
+        ):
+            main()
+        self.assertEqual(json.loads(output.getvalue())["status"], "failed")
 
     def test_handshakes(self) -> None:
         quic_go_output = (

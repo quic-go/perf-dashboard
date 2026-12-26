@@ -1,5 +1,6 @@
 import re
 import sys
+from dataclasses import replace
 
 from quic_implementation import (
     HandshakeResult,
@@ -30,10 +31,15 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
     duration = float(match.group(2)) / 1_000
     if num_bytes <= 0 or duration <= 0:
         raise ValueError(f"invalid MsQuic download measurement:\n{output}")
+    match = re.search(r"^ +CipherSuite +(\w+)$", output, re.MULTILINE)
+    cipher_suite = match.group(1) if match else None
+    if cipher_suite == "0x1301":
+        cipher_suite = "TLS_AES_128_GCM_SHA256"
     return ThroughputResult(
         bytes=num_bytes,
         duration_seconds=duration,
         bits_per_second=round(num_bytes * 8 / duration),
+        cipher_suite=cipher_suite,
     )
 
 
@@ -107,4 +113,8 @@ class MsQuicImplementation(QuicImplementation):
             capture_output=True,
             timeout=duration_seconds + 30,
         )
-        return _parse_result(completed.stdout + completed.stderr, "handshake")
+        result = _parse_result(completed.stdout + completed.stderr, "handshake")
+        # secnetperf would print the cipher suite for every single handshake.
+        # Get it from a small download instead.
+        download = self.run_throughput_test(client, server_address, 1_000)
+        return replace(result, cipher_suite=download.cipher_suite)

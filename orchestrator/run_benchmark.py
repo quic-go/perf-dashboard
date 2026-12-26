@@ -5,13 +5,17 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from msquic import MsQuicImplementation
 from quic_go import QuicGoImplementation
 from quic_implementation import SSHNode
+
+# The benchmark fails if a connection uses anything else.
+KEY_EXCHANGE = "X25519MLKEM768"
+CIPHER_SUITE = "TLS_AES_128_GCM_SHA256"
 
 
 def _positive_int(value: str) -> int:
@@ -80,6 +84,7 @@ def main() -> int:
             }
         case _:
             raise ValueError(f"unsupported benchmark: {args.test}")
+    parameters |= {"key_exchange": KEY_EXCHANGE, "cipher_suite": CIPHER_SUITE}
 
     record = {
         "test": args.test,
@@ -137,6 +142,13 @@ def main() -> int:
                         )
                     case _:
                         raise ValueError(f"unsupported benchmark: {args.test}")
+                if result.key_exchange is None:
+                    # MsQuic doesn't report the key exchange. Both servers only accept
+                    # one, so another connection from quic-go's client shows which.
+                    key_exchange = implementations["quic-go"].get_key_exchange(
+                        client, address
+                    )
+                    result = replace(result, key_exchange=key_exchange)
             finally:
                 server_implementation.stop_server(server)
                 if qlog_dir:
@@ -144,6 +156,10 @@ def main() -> int:
                     qlogs.mkdir(parents=True, exist_ok=True)
                     client_implementation.collect_qlog(client, qlogs / "client.tar.zst")
                     server_implementation.collect_qlog(server, qlogs / "server.tar.zst")
+            negotiated = (result.key_exchange, result.cipher_suite)
+            print("Key exchange and cipher suite:", *negotiated, file=sys.stderr)
+            if negotiated != (KEY_EXCHANGE, CIPHER_SUITE):
+                raise ValueError(f"expected {KEY_EXCHANGE} and {CIPHER_SUITE}")
             record["measurements"] = {
                 key: value for key, value in asdict(result).items() if value is not None
             }

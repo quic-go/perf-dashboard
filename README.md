@@ -4,6 +4,8 @@ Infrastructure for running and publishing quic-go performance benchmarks.
 
 The setup keeps runs repeatable by building AWS, GCP, and Azure runner images up front with [quic-go/perf](https://github.com/quic-go/perf) and [MsQuic](https://github.com/microsoft/msquic) installed. Each benchmark then creates short-lived server and client nodes from those images, runs every quic-go and MsQuic client/server pairing, and destroys the nodes afterward.
 
+All connections use X25519MLKEM768 and AES-128-GCM. A benchmark fails if a connection negotiated anything else.
+
 ## Workflows
 
 - [`.github/workflows/packer.yml`](.github/workflows/packer.yml) builds amd64 and arm64 runner images in parallel on AWS, GCP and Azure.
