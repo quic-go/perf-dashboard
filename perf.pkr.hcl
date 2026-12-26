@@ -290,13 +290,15 @@ build {
     destination = "/tmp/secnetperf-no-retry.patch"
   }
 
-  # Build MsQuic with the perf tool enabled.
+  # Build MsQuic with the perf tool enabled. It has to use the system's libcrypto,
+  # since the one it bundles is too old for ML-KEM. MsQuic doesn't have an option
+  # for the key exchange, so secnetperf is started with this OpenSSL config.
   provisioner "shell" {
     environment_vars = ["DEBIAN_FRONTEND=noninteractive"]
     inline = [
       "set -eux",
       "echo '=== Installing MsQuic build dependencies ==='",
-      "sudo apt-get install -y cmake build-essential g++",
+      "sudo apt-get install -y cmake build-essential g++ libssl-dev",
 
       "echo '=== Cloning microsoft/msquic to /opt/msquic ==='",
       "sudo git clone --depth 1 --branch main --single-branch https://github.com/microsoft/msquic.git /opt/msquic",
@@ -306,8 +308,9 @@ build {
 
       "echo '=== Building MsQuic with QUIC_BUILD_PERF=ON ==='",
       "sudo mkdir -p /opt/msquic/build",
-      "cd /opt/msquic/build && sudo cmake -G 'Unix Makefiles' -DQUIC_BUILD_PERF=ON ..",
+      "cd /opt/msquic/build && sudo cmake -G 'Unix Makefiles' -DQUIC_BUILD_PERF=ON -DQUIC_USE_SYSTEM_LIBCRYPTO=ON ..",
       "sudo make -C /opt/msquic/build",
+      "printf '%s\\n' 'openssl_conf = openssl' '[openssl]' 'ssl_conf = ssl' '[ssl]' 'system_default = tls' '[tls]' 'Groups = X25519MLKEM768' | sudo tee /opt/msquic/openssl.cnf",
     ]
   }
 
