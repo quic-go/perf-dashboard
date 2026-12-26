@@ -11,7 +11,33 @@ from pathlib import Path
 
 from msquic import MsQuicImplementation
 from quic_go import QuicGoImplementation
-from quic_implementation import SSHNode
+from quic_implementation import QuicImplementation, SSHNode
+
+TLS = {"key_exchange": "X25519MLKEM768", "cipher_suite": "TLS_AES_128_GCM_SHA256"}
+
+
+def _check_tls(
+    implementation: QuicImplementation, client: SSHNode, server_address: str
+) -> None:
+    # MsQuic doesn't report the key exchange. Capture the ServerHello of another
+    # connection instead. A capture during the benchmark would affect the result.
+    client.run(
+        "dumpcap -q -p -i any -f 'udp port 4433' -a duration:10 -w /tmp/tls.pcap "
+        ">/dev/null 2>&1 </dev/null &",
+        timeout=10,
+    )
+    time.sleep(2)
+    implementation.run_throughput_test(client, server_address, 1_000)
+    output = client.run(
+        "sleep 1; pkill dumpcap; sleep 1; "
+        "tshark -r /tmp/tls.pcap -d udp.port==4433,quic -Y tls.handshake.type==2 "
+        "-T fields -e tls.handshake.extensions_key_share_group -e tls.handshake.ciphersuite",
+        capture_output=True,
+        timeout=60,
+    ).stdout
+    # The IANA code points of the values in TLS. Packets can be captured repeatedly.
+    if set(output.splitlines()) != {"4588\t0x1301"}:
+        raise ValueError(f"expected {TLS}, got {output!r}")
 
 
 def _positive_int(value: str) -> int:
@@ -88,7 +114,7 @@ def main() -> int:
         "quic_go_variant": args.quic_go_variant,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "status": "failed",
-        "parameters": parameters,
+        "parameters": parameters | TLS,
         "qlog": bool(qlog_dir),
         "build_info": {},
     }
@@ -137,6 +163,7 @@ def main() -> int:
                         )
                     case _:
                         raise ValueError(f"unsupported benchmark: {args.test}")
+                _check_tls(client_implementation, client, address)
             finally:
                 server_implementation.stop_server(server)
                 if qlog_dir:

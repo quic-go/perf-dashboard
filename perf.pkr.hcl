@@ -206,7 +206,8 @@ build {
     environment_vars = ["DEBIAN_FRONTEND=noninteractive"]
     inline = [
       "echo '=== Updating package list and installing base packages ==='",
-      "sudo apt-get update && sudo apt-get install -y ca-certificates curl git jq zstd",
+      "sudo apt-get update && sudo apt-get install -y ca-certificates curl git jq tshark zstd",
+      "sudo setcap cap_net_raw=ep /usr/bin/dumpcap", # lets the perf user capture packets
     ]
   }
 
