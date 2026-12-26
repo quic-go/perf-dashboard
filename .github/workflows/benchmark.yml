@@ -207,6 +207,8 @@ jobs:
                 --client-implementation "${{ matrix.client_implementation }}" \
                 --quic-go-variant "${variant}" \
                 > "${RUNNER_TEMP}/results/${run}-${variant}.json" || status=1
+              # Azure limits UDP traffic to a public IP that stays above about 200,000 packets/s.
+              sleep 5
             done
           done
           exit "${status}"
