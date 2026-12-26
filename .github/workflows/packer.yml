@@ -10,7 +10,7 @@ on:
     paths-ignore:
       - "orchestrator/**"
   schedule:
-    - cron: "43 1 * * *" # for the nightly benchmarks
+    - cron: "43 19 * * *" # for the nightly benchmarks
   workflow_dispatch:
 
 concurrency:
