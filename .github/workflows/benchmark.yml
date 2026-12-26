@@ -39,6 +39,9 @@ on:
       quic_go_variants:
         type: string
         default: master
+      msquic_baseline:
+        type: boolean
+        default: false
       runs:
         type: number
         default: 1
@@ -153,7 +156,7 @@ jobs:
         server_implementation: [quic-go, msquic]
         client_implementation: [quic-go, msquic]
         # MsQuic against itself is the same for every quic-go variant.
-        exclude: ${{ fromJSON(inputs.quic_go_variants != 'master' && '[{"server_implementation":"msquic","client_implementation":"msquic"}]' || inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
+        exclude: ${{ fromJSON(inputs.quic_go_variants != 'master' && !inputs.msquic_baseline && '[{"server_implementation":"msquic","client_implementation":"msquic"}]' || inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
     steps:
       - uses: actions/checkout@v7
 

@@ -31,6 +31,10 @@ on:
         description: Runs per variant and pairing
         type: number
         default: 20
+      msquic_baseline:
+        description: Also run MsQuic against itself
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +53,7 @@ jobs:
       client_machine_type: ${{ (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
       image: quic-perf-experiment
       quic_go_variants: master ${{ inputs.variants }}
+      msquic_baseline: ${{ inputs.msquic_baseline }}
       runs: ${{ fromJSON(inputs.runs) }}
       skip_publish: true
 
@@ -66,5 +71,6 @@ jobs:
       concurrency: 32
       image: quic-perf-experiment
       quic_go_variants: master ${{ inputs.variants }}
+      msquic_baseline: ${{ inputs.msquic_baseline }}
       runs: ${{ fromJSON(inputs.runs) }}
       skip_publish: true
