@@ -1,84 +1,72 @@
-data "azurerm_shared_image_version" "runner" {
-  name                    = var.azure_image_version
-  gallery_name            = "quicperfrunner"
-  image_name              = "${var.image}-${var.architecture}"
-  resource_group_name     = var.azure_resource_group
-  sort_versions_by_semver = true
+data "azapi_resource_list" "image_versions" {
+  type      = "Microsoft.Compute/galleries/images/versions@2023-07-03"
+  parent_id = "${local.resource_group_id}/providers/Microsoft.Compute/galleries/quicperfrunner/images/${var.image}-${var.architecture}"
+  response_export_values = {
+    selected = (var.azure_image_version == "latest"
+      ? "max_by(value[?properties.publishingProfile.excludeFromLatest == `false`], &properties.publishingProfile.publishedDate)"
+      : "value[?name == '${var.azure_image_version}'] | [0]"
+    )
+  }
 }
 
 locals {
-  source_location    = data.azurerm_shared_image_version.runner.location
-  source_image_id    = data.azurerm_shared_image_version.runner.id
-  needs_image_copy   = var.location != local.source_location
-  gallery_name       = "quicperfrunner${substr(md5(var.name), 0, 12)}"
-  vm_source_image_id = local.needs_image_copy ? "${azurerm_shared_image.runner[0].id}/versions/1.0.0" : local.source_image_id
-  benchmark_tags = {
-    ManagedBy = "perf-dashboard"
-    RunId     = var.name
-  }
+  resource_group_id  = "/subscriptions/${var.azure_subscription_id}/resourceGroups/${var.azure_resource_group}"
+  source_image       = data.azapi_resource_list.image_versions.output.selected
+  needs_image_copy   = var.location != local.source_image.location
+  vm_source_image_id = local.needs_image_copy ? azapi_resource.image_version[0].id : local.source_image.id
 }
 
-resource "azurerm_shared_image_gallery" "runner" {
-  count               = local.needs_image_copy ? 1 : 0
-  name                = local.gallery_name
-  resource_group_name = var.azure_resource_group
-  location            = local.source_location
+resource "azapi_resource" "gallery" {
+  count     = local.needs_image_copy ? 1 : 0
+  type      = "Microsoft.Compute/galleries@2023-07-03"
+  parent_id = local.resource_group_id
+  name      = "quicperfrunner${substr(md5(var.name), 0, 12)}"
+  location  = local.source_image.location
 
-  tags = local.benchmark_tags
+  # Azure can take a few seconds to notice that the nested resource is gone
+  retry = { error_message_regex = ["CannotDeleteResource"] }
 }
 
-resource "azurerm_shared_image" "runner" {
-  count               = local.needs_image_copy ? 1 : 0
-  name                = "quic-perf-runner"
-  gallery_name        = azurerm_shared_image_gallery.runner[0].name
-  resource_group_name = var.azure_resource_group
-  location            = local.source_location
-  os_type             = "Linux"
-  hyper_v_generation  = "V2"
-  architecture        = var.architecture == "arm64" ? "Arm64" : "x64"
+resource "azapi_resource" "image" {
+  count     = local.needs_image_copy ? 1 : 0
+  type      = "Microsoft.Compute/galleries/images@2023-07-03"
+  parent_id = azapi_resource.gallery[0].id
+  name      = "quic-perf-runner"
+  location  = local.source_image.location
 
-  # Like the definition in packer.yml, so that NVMe-only sizes such as Dsv6 can boot the copy.
-  disk_controller_type_nvme_enabled = true
-
-  identifier {
-    publisher = "quic-go"
-    offer     = "perf-dashboard"
-    sku       = "runner"
+  body = {
+    properties = {
+      osType           = "Linux"
+      osState          = "Generalized"
+      hyperVGeneration = "V2"
+      architecture     = var.architecture == "arm64" ? "Arm64" : "x64"
+      # Like the definition in packer.yml, so that NVMe-only sizes such as Dsv6 can boot the copy.
+      features   = [{ name = "DiskControllerTypes", value = "SCSI, NVMe" }]
+      identifier = { publisher = "quic-go", offer = "perf-dashboard", sku = "runner" }
+    }
   }
 
-  tags = local.benchmark_tags
+  retry = { error_message_regex = ["CannotDeleteResource"] }
 }
 
-# AzureRM's shared_image_version only accepts managed images or VMs as sources.
-# A template lets us copy a gallery version without adding another provider.
-resource "azurerm_resource_group_template_deployment" "runner" {
-  count               = local.needs_image_copy ? 1 : 0
-  name                = "${var.name}-image"
-  resource_group_name = var.azure_resource_group
-  deployment_mode     = "Incremental"
+resource "azapi_resource" "image_version" {
+  count     = local.needs_image_copy ? 1 : 0
+  type      = "Microsoft.Compute/galleries/images/versions@2023-07-03"
+  parent_id = azapi_resource.image[0].id
+  name      = "1.0.0"
+  location  = local.source_image.location
 
-  template_content = jsonencode({
-    "$schema"      = "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#"
-    contentVersion = "1.0.0.0"
-    resources = [{
-      type       = "Microsoft.Compute/galleries/images/versions"
-      apiVersion = "2023-07-03"
-      name       = "${azurerm_shared_image_gallery.runner[0].name}/${azurerm_shared_image.runner[0].name}/1.0.0"
-      location   = local.source_location
-      tags       = local.benchmark_tags
-      properties = {
-        storageProfile = { source = { id = local.source_image_id } }
-        publishingProfile = {
-          replicaCount       = 1
-          storageAccountType = "Standard_LRS"
-          targetRegions      = [for region in [local.source_location, var.location] : { name = region }]
-        }
-        safetyProfile = { allowDeletionOfReplicatedLocations = true }
+  body = {
+    properties = {
+      storageProfile = { source = { id = local.source_image.id } }
+      publishingProfile = {
+        replicaCount       = 1
+        storageAccountType = "Standard_LRS"
+        targetRegions      = [for region in [local.source_image.location, var.location] : { name = region }]
       }
-    }]
-  })
-
-  tags = local.benchmark_tags
+      safetyProfile = { allowDeletionOfReplicatedLocations = true }
+    }
+  }
 
   timeouts {
     # leave time for VM creation and state upload before the GitHub Actions job's limit
@@ -87,102 +75,109 @@ resource "azurerm_resource_group_template_deployment" "runner" {
   }
 }
 
-resource "azurerm_virtual_network" "node" {
-  name                = "${var.name}-vnet"
-  address_space       = ["10.42.0.0/16"]
-  location            = var.location
-  resource_group_name = var.azure_resource_group
+resource "azapi_resource" "network" {
+  type      = "Microsoft.Network/virtualNetworks@2025-07-01"
+  parent_id = local.resource_group_id
+  name      = "${var.name}-vnet"
 
-  tags = local.benchmark_tags
+  body = {
+    properties = {
+      addressSpace = { addressPrefixes = ["10.42.0.0/16"] }
+      subnets      = [{ name = "default", properties = { addressPrefix = "10.42.0.0/24" } }]
+    }
+  }
 }
 
-resource "azurerm_subnet" "node" {
-  name                 = "default"
-  resource_group_name  = var.azure_resource_group
-  virtual_network_name = azurerm_virtual_network.node.name
-  address_prefixes     = ["10.42.0.0/24"]
-}
+resource "azapi_resource" "public_ip" {
+  type      = "Microsoft.Network/publicIPAddresses@2025-07-01"
+  parent_id = local.resource_group_id
+  name      = "${var.name}-ip"
 
-resource "azurerm_public_ip" "node" {
-  name                = "${var.name}-ip"
-  location            = var.location
-  resource_group_name = var.azure_resource_group
-  allocation_method   = "Static"
-  sku                 = "Standard"
-
-  tags = local.benchmark_tags
-}
-
-resource "azurerm_network_interface" "node" {
-  name                           = "${var.name}-nic"
-  location                       = var.location
-  resource_group_name            = var.azure_resource_group
-  accelerated_networking_enabled = true
-
-  ip_configuration {
-    name                          = "primary"
-    subnet_id                     = azurerm_subnet.node.id
-    private_ip_address_allocation = "Dynamic"
-    public_ip_address_id          = azurerm_public_ip.node.id
+  body = {
+    sku        = { name = "Standard" }
+    properties = { publicIPAllocationMethod = "Static" }
   }
 
-  tags = local.benchmark_tags
+  response_export_values = { address = "properties.ipAddress" }
 }
 
-resource "azurerm_network_security_group" "node" {
-  name                = "${var.name}-nsg"
-  location            = var.location
-  resource_group_name = var.azure_resource_group
+resource "azapi_resource" "network_interface" {
+  type      = "Microsoft.Network/networkInterfaces@2025-07-01"
+  parent_id = local.resource_group_id
+  name      = "${var.name}-nic"
 
-  security_rule {
-    name                       = "allow-inbound"
-    priority                   = 100
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "*"
-    source_port_range          = "*"
-    destination_port_range     = "*"
-    source_address_prefix      = "*"
-    destination_address_prefix = "*"
+  body = {
+    properties = {
+      enableAcceleratedNetworking = true
+      networkSecurityGroup        = { id = azapi_resource.security_group.id }
+      ipConfigurations = [{
+        name = "primary"
+        properties = {
+          subnet          = { id = "${azapi_resource.network.id}/subnets/default" }
+          publicIPAddress = { id = azapi_resource.public_ip.id }
+        }
+      }]
+    }
   }
-
-  tags = local.benchmark_tags
 }
 
-resource "azurerm_network_interface_security_group_association" "node" {
-  network_interface_id      = azurerm_network_interface.node.id
-  network_security_group_id = azurerm_network_security_group.node.id
+resource "azapi_resource" "security_group" {
+  type      = "Microsoft.Network/networkSecurityGroups@2025-07-01"
+  parent_id = local.resource_group_id
+  name      = "${var.name}-nsg"
+
+  body = {
+    properties = {
+      securityRules = [{
+        name = "allow-inbound"
+        properties = {
+          priority                 = 100
+          direction                = "Inbound"
+          access                   = "Allow"
+          protocol                 = "*"
+          sourcePortRange          = "*"
+          destinationPortRange     = "*"
+          sourceAddressPrefix      = "*"
+          destinationAddressPrefix = "*"
+        }
+      }]
+    }
+  }
 }
 
-resource "azurerm_linux_virtual_machine" "node" {
-  name                            = var.name
-  resource_group_name             = var.azure_resource_group
-  location                        = var.location
-  size                            = var.machine_type
-  admin_username                  = "perf"
-  disable_password_authentication = true
-  network_interface_ids           = [azurerm_network_interface.node.id]
-  source_image_id                 = local.vm_source_image_id
+resource "azapi_resource" "node" {
+  type      = "Microsoft.Compute/virtualMachines@2024-03-01"
+  parent_id = local.resource_group_id
+  name      = var.name
 
-  admin_ssh_key {
-    username   = "perf"
-    public_key = var.ssh_public_key
+  body = {
+    properties = {
+      hardwareProfile = { vmSize = var.machine_type }
+      networkProfile  = { networkInterfaces = [{ id = azapi_resource.network_interface.id }] }
+      osProfile = {
+        computerName  = var.name
+        adminUsername = "perf"
+        linuxConfiguration = {
+          disablePasswordAuthentication = true
+          ssh                           = { publicKeys = [{ path = "/home/perf/.ssh/authorized_keys", keyData = var.ssh_public_key }] }
+        }
+      }
+      storageProfile = {
+        imageReference = { id = local.vm_source_image_id }
+        osDisk = {
+          name         = "${var.name}-osdisk"
+          caching      = "ReadWrite"
+          createOption = "FromImage"
+          deleteOption = "Delete"
+          managedDisk  = { storageAccountType = "Standard_LRS" }
+        }
+      }
+    }
   }
 
-  os_disk {
-    name                 = "${var.name}-osdisk"
-    caching              = "ReadWrite"
-    storage_account_type = "Standard_LRS"
-  }
-
-  tags = local.benchmark_tags
+  delete_query_parameters = { forceDeletion = ["true"] }
 
   timeouts {
     create = "10m"
   }
-
-  depends_on = [
-    azurerm_network_interface_security_group_association.node,
-    azurerm_resource_group_template_deployment.runner,
-  ]
 }

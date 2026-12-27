@@ -275,8 +275,7 @@ jobs:
             Microsoft.Network/virtualNetworks \
             Microsoft.Compute/galleries/images/versions \
             Microsoft.Compute/galleries/images \
-            Microsoft.Compute/galleries \
-            Microsoft.Resources/deployments; do
+            Microsoft.Compute/galleries; do
             delete_resources "Azure ${resource_type}" "$(az resource list \
               --resource-group "${AZURE_RESOURCE_GROUP}" \
               --resource-type "${resource_type}" \
