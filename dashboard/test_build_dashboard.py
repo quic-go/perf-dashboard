@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from build_dashboard import build
+from build_dashboard import TLS, build
 
 HISTORY = [
     {"sha": sha, "date": "2026-12-20", "subject": f"change {sha}"} for sha in "abc"
@@ -28,7 +28,7 @@ def report(commit, results, run=1, msquic="1111"):
                 "started_at": f"2026-12-20T03:0{i}:00+00:00",
                 "status": "failed" if rate is None else "success",
                 "qlog": False,
-                "parameters": {"download_bytes": 3_000_000_000},
+                "parameters": {"download_bytes": 3_000_000_000, **TLS},
                 "build_info": {
                     "server": {"implementations": copy.deepcopy(versions)},
                     "client": {"implementations": copy.deepcopy(versions)},
@@ -46,7 +46,7 @@ def handshake_report(commit, handshakes_per_second):
         node.update(region="westus2", machine_type="Standard_D2ps_v6")
     r["results"][0].update(
         test="handshake",
-        parameters={"concurrency": 32, "duration_seconds": 12},
+        parameters={"concurrency": 32, "duration_seconds": 12, **TLS},
         measurements={"handshakes_per_second": handshakes_per_second},
     )
     return r
@@ -104,6 +104,8 @@ class BuildTest(unittest.TestCase):
         machine["nodes"]["server"]["machine_type"] = "Standard_D2ps_v6"
         download = report("a", pairing, run=3)
         download["results"][0]["parameters"]["download_bytes"] = 1_000_000_000
+        tls = report("a", pairing, run=8)
+        del tls["results"][0]["parameters"]["key_exchange"]
         qlog = report("a", pairing, run=4)
         qlog["results"][0]["qlog"] = True
         unreachable = report("a", [("quic-go", "quic-go", None)], run=5)
@@ -113,13 +115,13 @@ class BuildTest(unittest.TestCase):
         build_info["client"]["implementations"]["msquic"]["commit"] = "2222"
         branch = report("not on master", pairing, run=7)
         tests, skipped = build(
-            [region, machine, download, qlog, unreachable, images, branch], HISTORY
+            [region, machine, download, tls, qlog, unreachable, images, branch], HISTORY
         )
         self.assertEqual(tests, {"tput-short": [], "tput-long": [], "hs": []})
         self.assertEqual(
             skipped,
             {
-                "other machines, regions or parameters": 3,
+                "other machines, regions or parameters": 4,
                 "qlogs captured": 1,
                 "failed before the benchmark started": 1,
                 "different images on the two nodes": 1,

@@ -12,24 +12,25 @@ TIME_FORMAT = "%Y-%m-%d %H:%M UTC"
 
 # What the dashboard shows. Results from other machines or regions, or with other
 # parameters, are skipped. site/index.html describes these setups, too.
+TLS = {"key_exchange": "X25519MLKEM768", "cipher_suite": "TLS_AES_128_GCM_SHA256"}
 TESTS = {
     "tput-short": {
         "test": "throughput",
         "regions": {"server": "centralus", "client": "northcentralus"},
         "machine": "Standard_D8ps_v6",
-        "params": {"download_bytes": 3_000_000_000},
+        "params": {"download_bytes": 3_000_000_000, **TLS},
     },
     "tput-long": {
         "test": "throughput",
         "regions": {"server": "westus2", "client": "westus3"},
         "machine": "Standard_D8ps_v6",
-        "params": {"download_bytes": 3_000_000_000},
+        "params": {"download_bytes": 3_000_000_000, **TLS},
     },
     "hs": {
         "test": "handshake",
         "regions": {"server": "westus2", "client": "westus2"},
         "machine": "Standard_D2ps_v6",
-        "params": {"concurrency": 32, "duration_seconds": 12},
+        "params": {"concurrency": 32, "duration_seconds": 12, **TLS},
     },
 }
 
