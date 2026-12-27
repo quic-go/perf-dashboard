@@ -19,8 +19,9 @@ Provider variables:
 - `gcp_project_id`: GCP project ID.
 - `azure_subscription_id`: Azure subscription ID.
 - `azure_resource_group`: Azure resource group containing retained Packer images.
+- `node_locations`: Azure only; locations of both nodes, for example `{ server = "azure / westus2", client = "azure / westus3" }`. If both are on Azure, their networks are peered, and their names must differ only in `server` and `client`.
 - `ssh_public_key`: Azure admin SSH public key; AWS and GCP use SSH keys baked into the image.
 
 Outputs:
 
-- `node`: provider, region, zone, machine type, image ID, and public IP.
+- `node`: provider, region, zone, machine type, image ID, and public IP. If the networks of two Azure nodes are peered, also the private IP.

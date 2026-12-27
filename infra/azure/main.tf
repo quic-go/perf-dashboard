@@ -12,6 +12,8 @@ locals {
   needs_image_copy   = var.location != local.source_location
   gallery_name       = "quicperfrunner${substr(md5(var.name), 0, 12)}"
   vm_source_image_id = local.needs_image_copy ? "${azurerm_shared_image.runner[0].id}/versions/1.0.0" : local.source_image_id
+  peer               = strcontains(var.name, "server") ? "client" : "server"
+  peer_name          = replace(var.name, "/server|client/", local.peer)
   benchmark_tags = {
     ManagedBy = "perf-dashboard"
     RunId     = var.name
@@ -50,7 +52,6 @@ resource "azurerm_shared_image" "runner" {
 }
 
 # AzureRM's shared_image_version only accepts managed images or VMs as sources.
-# A template lets us copy a gallery version without adding another provider.
 resource "azurerm_resource_group_template_deployment" "runner" {
   count               = local.needs_image_copy ? 1 : 0
   name                = "${var.name}-image"
@@ -89,7 +90,7 @@ resource "azurerm_resource_group_template_deployment" "runner" {
 
 resource "azurerm_virtual_network" "node" {
   name                = "${var.name}-vnet"
-  address_space       = ["10.42.0.0/16"]
+  address_space       = [strcontains(var.name, "server") ? "10.42.0.0/24" : "10.42.1.0/24"]
   location            = var.location
   resource_group_name = var.azure_resource_group
 
@@ -100,7 +101,17 @@ resource "azurerm_subnet" "node" {
   name                 = "default"
   resource_group_name  = var.azure_resource_group
   virtual_network_name = azurerm_virtual_network.node.name
-  address_prefixes     = ["10.42.0.0/24"]
+  address_prefixes     = azurerm_virtual_network.node.address_space
+}
+
+# the other node's network might not exist yet, and AzureRM can't wait for it
+resource "azapi_resource" "peering" {
+  count     = startswith(var.node_locations[local.peer], "azure ") ? 1 : 0
+  type      = "Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2025-07-01"
+  name      = local.peer
+  parent_id = azurerm_virtual_network.node.id
+  body      = { properties = { remoteVirtualNetwork = { id = replace(azurerm_virtual_network.node.id, var.name, local.peer_name) } } }
+  retry     = { error_message_regex = ["InvalidGlobalResourceReference", "ReferencedResourceNotProvisioned"] }
 }
 
 resource "azurerm_public_ip" "node" {
