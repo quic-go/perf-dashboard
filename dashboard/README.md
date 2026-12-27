@@ -15,4 +15,4 @@ python3 -m http.server 8766 --bind 127.0.0.1 --directory dashboard/site
 
 ## Third-party code
 
-`site/echarts.min.js` is Apache ECharts 6.1.0's `dist/echarts.min.js`, unchanged from the npm package (sha512 integrity `q0yaFPgg…HZA==`). Its licence and notice are `site/echarts.LICENSE` and `site/echarts.NOTICE`.
+`site/vendor/echarts.min.js` is Apache ECharts 6.1.0's `dist/echarts.min.js`, unchanged from the npm package (sha512 integrity `q0yaFPgg…HZA==`). Its licence and notice are `site/vendor/echarts.LICENSE` and `site/vendor/echarts.NOTICE`.
