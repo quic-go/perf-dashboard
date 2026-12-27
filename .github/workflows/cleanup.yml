@@ -228,9 +228,14 @@ jobs:
                 echo "Would delete ${description}: ${resource_id}"
               else
                 echo "Deleting ${description}: ${resource_id}"
-                az resource delete --ids "${resource_id}"
               fi
             done <<< "${resource_ids}"
+
+            if [ "${DRY_RUN}" != "true" ]; then
+              # a single call deletes in parallel, and retries resources that others still depended on
+              mapfile -t ids <<< "${resource_ids}"
+              az resource delete --ids "${ids[@]}" --output none
+            fi
           }
 
           delete_resources "Azure temporary Packer resources" "$(az resource list \
