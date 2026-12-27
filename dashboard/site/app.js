@@ -91,26 +91,36 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     labelLayout: {x: chart.getWidth() - 160, moveOverlap: 'shiftY'},
     data: points.map(({results}) => results[pairing]?.values.length ? median(results[pairing].values) : null),
   }));
-  const errorBars = pairings.map(pairing => ({
-    type: 'custom',
-    ...STYLES[pairing],
-    encode: {x: 0, y: [1, 2]},
-    z: 1, // below the lines
-    silent: true,
+  const bands = pairings.map(pairing => {
     // With fewer than 5 runs, even the full range falls well short of 95%.
-    data: points.flatMap(({results}, i) =>
-      results[pairing]?.values.length >= 5 ? [[i, ...confidenceInterval(results[pairing].values)]] : []),
-    renderItem(params, api) {
-      const [x, low] = api.coord([api.value(0), api.value(1)]);
-      const [, high] = api.coord([api.value(0), api.value(2)]);
-      return {
-        type: 'path',
-        emphasisDisabled: true, // see above, custom series set it here
-        shape: {pathData: `M${x - 4},${low}h8m-4,0V${high}m-4,0h8`},
-        style: {stroke: STYLES[pairing].color, fill: 'none', lineWidth: 1.5, opacity: 0.6},
-      };
-    },
-  }));
+    const intervals = points.map(({results}) =>
+      results[pairing]?.values.length >= 5 ? confidenceInterval(results[pairing].values) : null);
+    return {
+      type: 'custom',
+      ...STYLES[pairing],
+      encode: {x: 0, y: [1, 2]},
+      z: 1, // below the lines
+      silent: true,
+      data: intervals.flatMap((interval, i) => interval ? [[i, ...interval]] : []),
+      // Draws one shape for all commits up to the next one without an interval.
+      renderItem(params, api) {
+        const first = api.value(0);
+        if (intervals[first - 1]) return; // already part of a shape
+        const end = intervals.indexOf(null, first);
+        const band = intervals.slice(first, end < 0 ? undefined : end);
+        const edge = side => band.flatMap((interval, i) => {
+          const [x, y] = api.coord([first + i, interval[side]]);
+          return band.length > 1 ? [[x, y]] : [[x - 4, y], [x + 4, y]]; // a single commit has no width
+        });
+        return {
+          type: 'polygon',
+          emphasisDisabled: true, // see above, custom series set it here
+          shape: {points: [...edge(0), ...edge(1).reverse()]},
+          style: {fill: STYLES[pairing].color, opacity: 0.2},
+        };
+      },
+    };
+  });
   const runs = pairings.map(pairing => ({
     type: 'scatter',
     ...STYLES[pairing],
@@ -131,7 +141,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
-      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--grid)'}}, // behind the error bars
+      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--grid)'}}, // behind the bands
       enterable: true, // so that the link can be clicked
       transitionDuration: 0,
       // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
@@ -142,7 +152,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
       position: tooltipPosition,
     },
-    series: [...lines, ...errorBars, ...(everyRun ? runs : [])],
+    series: [...lines, ...bands, ...(everyRun ? runs : [])],
   }, {notMerge: true});
 }
 
