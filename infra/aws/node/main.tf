@@ -1,5 +1,5 @@
 data "aws_ami" "runner" {
-  provider    = aws.source
+  region      = var.aws_source_region
   most_recent = true
   owners      = ["self"]
 
@@ -21,6 +21,7 @@ data "aws_ami" "runner" {
 
 resource "aws_ami_copy" "runner" {
   count             = var.location == var.aws_source_region ? 0 : 1
+  region            = var.location
   name              = "${var.name}-${var.location}"
   source_ami_id     = data.aws_ami.runner.id
   source_ami_region = var.aws_source_region
@@ -33,10 +34,13 @@ resource "aws_ami_copy" "runner" {
 }
 
 data "aws_vpc" "default" {
+  region  = var.location
   default = true
 }
 
 data "aws_subnets" "default" {
+  region = var.location
+
   filter {
     name   = "vpc-id"
     values = [data.aws_vpc.default.id]
@@ -49,6 +53,7 @@ data "aws_subnets" "default" {
 }
 
 resource "aws_security_group" "node" {
+  region      = var.location
   name        = var.name
   description = "Temporary QUIC perf node access"
   vpc_id      = data.aws_vpc.default.id
@@ -82,6 +87,7 @@ resource "aws_security_group" "node" {
 }
 
 resource "aws_instance" "node" {
+  region                      = var.location
   ami                         = var.location == var.aws_source_region ? data.aws_ami.runner.id : aws_ami_copy.runner[0].id
   instance_type               = var.machine_type
   subnet_id                   = sort(data.aws_subnets.default.ids)[0]

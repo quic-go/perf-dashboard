@@ -1,24 +1,18 @@
-variable "name" {
+variable "run" {
   type = string
 }
 
-variable "location" {
-  type = string
-}
-
-variable "machine_type" {
-  type    = string
-  default = "Standard_D2s_v5"
+variable "nodes" {
+  type = map(object({
+    location     = string
+    machine_type = string
+    architecture = string
+  }))
 }
 
 variable "image" {
   type    = string
   default = "quic-perf-runner"
-}
-
-variable "architecture" {
-  type    = string
-  default = "amd64"
 }
 
 variable "azure_subscription_id" {

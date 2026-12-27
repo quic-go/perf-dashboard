@@ -25,8 +25,9 @@ document = {
         if path.stat().st_size > 0
     ],
 }
+nodes = json.loads((args.artifacts / "nodes" / "nodes.json").read_text())
 for role in ("server", "client"):
-    node = json.loads((args.artifacts / f"{role}-node" / "node.json").read_text())
+    node = nodes[role]
     document["nodes"][role] = {
         key: node[key]
         for key in ("provider", "region", "zone", "machine_type", "image_id")

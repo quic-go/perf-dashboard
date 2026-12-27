@@ -1,24 +1,18 @@
-variable "name" {
+variable "run" {
   type = string
 }
 
-variable "location" {
-  type = string
-}
-
-variable "machine_type" {
-  type    = string
-  default = "c6i.large"
+variable "nodes" {
+  type = map(object({
+    location     = string
+    machine_type = string
+    architecture = string
+  }))
 }
 
 variable "image" {
   type    = string
   default = "quic-perf-runner"
-}
-
-variable "architecture" {
-  type    = string
-  default = "amd64"
 }
 
 variable "aws_source_region" {

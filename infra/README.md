@@ -1,6 +1,6 @@
 # Benchmark Infrastructure
 
-This directory contains one Terraform root per cloud provider; the benchmark workflow selects the root using `cloud_provider`.
+This directory contains one Terraform root per cloud provider. Each creates the nodes located in that cloud. The code for a single node is in the `node` module.
 
 - `infra/aws`: launches an EC2 node from the latest `quic-perf-runner-<architecture>` AMI in `aws_source_region`, copying it to `location` when needed.
 - `infra/gcp`: launches a Compute Engine node from the `quic-perf-runner-<architecture>` image family.
@@ -8,10 +8,11 @@ This directory contains one Terraform root per cloud provider; the benchmark wor
 
 Common variables:
 
-- `name`: unique name for the node and temporary resources.
-- `location`: AWS region, GCP zone, or Azure region.
-- `machine_type`: VM type. The benchmark workflow exposes optional `server_machine_type` and `client_machine_type` inputs to configure each node independently.
-- `architecture`: `amd64` (default) or `arm64`. The create-node action detects this from the selected machine type; set it explicitly when using Terraform directly. The default machine types are all AMD64.
+- `run`: unique suffix for the names of the nodes and temporary resources.
+- `nodes`: the nodes by role (`server`, `client`), each with
+  - `location`: AWS region, GCP zone, or Azure region.
+  - `machine_type`: VM type.
+  - `architecture`: `amd64` or `arm64`. The create-nodes action detects this from the selected machine type.
 
 Provider variables:
 
@@ -23,4 +24,4 @@ Provider variables:
 
 Outputs:
 
-- `node`: provider, region, zone, machine type, image ID, and public IP.
+- `nodes`: the nodes by role, each with provider, region, zone, machine type, image ID, and public IP.

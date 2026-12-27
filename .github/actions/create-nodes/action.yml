@@ -1,0 +1,81 @@
+name: Create benchmark nodes
+description: Create the temporary server and client nodes with Terraform.
+
+inputs:
+  server_location:
+    required: true
+    description: Cloud provider and location of the server, for example "azure / westus2".
+  client_location:
+    required: true
+    description: Cloud provider and location of the client.
+  server_machine_type:
+    required: true
+    description: VM type of the server.
+  client_machine_type:
+    required: true
+    description: VM type of the client.
+
+runs:
+  using: composite
+  steps:
+    - name: Create nodes
+      shell: bash
+      env:
+        SERVER_LOCATION: ${{ inputs.server_location }}
+        CLIENT_LOCATION: ${{ inputs.client_location }}
+        SERVER_MACHINE_TYPE: ${{ inputs.server_machine_type }}
+        CLIENT_MACHINE_TYPE: ${{ inputs.client_machine_type }}
+      run: |
+        set -euo pipefail
+
+        nodes='{}' # by cloud provider and role
+
+        add_node() {
+          role="$1"
+          read -r provider separator location <<< "$2"
+          machine_type="$3"
+          [[ "${separator}" == / && "${provider}" =~ ^(aws|gcp|azure)$ && "${location}" =~ ^[a-z0-9-]+$ ]]
+
+          case "${provider}" in
+            aws)
+              architecture="$(aws ec2 describe-instance-types --region "${location}" --instance-types "${machine_type}" \
+                --query "InstanceTypes[0].ProcessorInfo.SupportedArchitectures[?@=='arm64' || @=='x86_64'] | [0]" --output text)"
+              ;;
+            gcp)
+              architecture="$(gcloud compute machine-types describe "${machine_type}" --project "${TF_VAR_gcp_project_id}" \
+                --zone "${location}" --format='value(architecture)')"
+              # Older x86 machine types omit the architecture field.
+              architecture="${architecture:-X86_64}"
+              ;;
+            azure)
+              architecture="$(az vm list-skus --location "${location}" --resource-type virtualMachines --size "${machine_type}" --all \
+                --query "[?name=='${machine_type}'].capabilities[] | [?name=='CpuArchitectureType'].value | [0]" --output tsv)"
+              ;;
+          esac
+          case "${architecture}" in
+            arm64|ARM64|Arm64) architecture=arm64 ;;
+            x86_64|X86_64|x64) architecture=amd64 ;;
+            *) echo "Unsupported CPU architecture: ${architecture}" >&2; exit 1 ;;
+          esac
+
+          nodes="$(jq --arg provider "${provider}" --arg role "${role}" --arg location "${location}" \
+            --arg machine_type "${machine_type}" --arg architecture "${architecture}" \
+            '.[$provider][$role] = {$location, $machine_type, $architecture}' <<< "${nodes}")"
+        }
+
+        add_node server "${SERVER_LOCATION}" "${SERVER_MACHINE_TYPE}"
+        add_node client "${CLIENT_LOCATION}" "${CLIENT_MACHINE_TYPE}"
+
+        # AWS comes last: copying its image can take longer than the Azure login is valid.
+        for provider in $(jq -r 'keys | reverse[]' <<< "${nodes}"); do
+          directory="${RUNNER_TEMP}/nodes/${provider}"
+          mkdir -p "${directory}"
+          cp -R "${GITHUB_WORKSPACE}/infra/${provider}/." "${directory}/"
+          # destroy needs the same variables
+          jq --arg provider "${provider}" --arg run "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            '{$run, nodes: .[$provider]}' <<< "${nodes}" > "${directory}/terraform.tfvars.json"
+          terraform -chdir="${directory}" init -input=false
+          terraform -chdir="${directory}" apply -input=false -auto-approve
+          terraform -chdir="${directory}" output -json nodes > "${directory}/nodes.json"
+        done
+        jq -s add "${RUNNER_TEMP}"/nodes/*/nodes.json > "${RUNNER_TEMP}/nodes/nodes.json"
