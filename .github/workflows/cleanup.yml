@@ -59,18 +59,7 @@ jobs:
               fi
 
               echo "Deleting ${description} in ${region}: ${image_id}"
-              mapfile -t snapshot_ids < <(aws ec2 describe-images \
-                --region "${region}" \
-                --image-ids "${image_id}" \
-                --query 'Images[].BlockDeviceMappings[].Ebs.SnapshotId' \
-                --output text \
-                | tr '\t' '\n' \
-                | sed '/^$/d')
-              aws ec2 deregister-image --region "${region}" --image-id "${image_id}"
-              for snapshot_id in "${snapshot_ids[@]}"; do
-                echo "Deleting AWS snapshot in ${region}: ${snapshot_id}"
-                aws ec2 delete-snapshot --region "${region}" --snapshot-id "${snapshot_id}"
-              done
+              aws ec2 deregister-image --region "${region}" --image-id "${image_id}" --delete-associated-snapshots
             done <<< "${image_ids}"
           }
 
