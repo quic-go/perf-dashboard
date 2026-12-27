@@ -65,6 +65,39 @@ function tooltip(point, pairings) {
     ${point.go}, MsQuic ${point.msquic.slice(0, 7)}`;
 }
 
+// The selected dates are in the URL, so that links include them and the back button works: #2026-12-01..2026-12-24
+function selectedDates() {
+  return location.hash.match(/^#([\d-]+)\.\.([\d-]+)$/)?.slice(1);
+}
+
+function selected(points) {
+  const [from, to] = selectedDates() ?? [];
+  return from ? points.filter(({date}) => from <= date && date <= to) : points;
+}
+
+function initDatePicker(points) {
+  const picker = document.querySelector('#picker');
+  const calendar = picker.querySelector('calendar-range');
+  const dates = points.map(({date}) => date).sort();
+  const [first, last] = [dates[0], dates.at(-1)];
+  [calendar.min, calendar.max] = [first, last];
+  const show = () => {
+    const [from, to] = selectedDates() ?? [first, last];
+    document.querySelector('#dates button').textContent = `${from} – ${to}`;
+    document.querySelector('#dates a').hidden = !selectedDates();
+    calendar.value = selectedDates()?.join('/') ?? '';
+    calendar.focusedDate = to;
+    calendar.tentative = undefined;
+  };
+  show();
+  picker.addEventListener('beforetoggle', show); // forgets a range that was only half picked
+  window.addEventListener('hashchange', show);
+  calendar.addEventListener('change', () => {
+    location.hash = calendar.value.replace('/', '..');
+    picker.hidePopover();
+  });
+}
+
 // Puts the tooltip right above the mouse. It only moves when the mouse gets to another commit,
 // so that the mouse can reach the link.
 function steadyTooltip(chart) {
@@ -185,10 +218,17 @@ function drawChart(chart, points, pairings, tooltipPosition) {
   }));
   const everyRun = document.querySelector('#every-run').checked;
 
+  chart.clear();
   chart.setOption({
     animation: false,
     aria: {enabled: true},
     textStyle: {fontFamily: 'system-ui, sans-serif'},
+    title: {
+      text: points.length ? '' : 'No results in this time range',
+      left: 'center',
+      top: 'middle',
+      textStyle: {color: 'var(--muted)', fontSize: 14, fontWeight: 'normal'},
+    },
     grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 8, bottom: hasRoomForLabels ? 0 : 70},
     legend: {show: !hasRoomForLabels, selectedMode: false, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
     xAxis: {type: 'category', data: points.map(point => point.date), axisLabel: {color: 'var(--muted)'}},
@@ -198,6 +238,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
       // It's behind the bands, and doesn't hide the lines of the events.
       axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--text)', opacity: 0.12}},
       enterable: true, // so that the link can be clicked
+      className: 'tooltip',
       transitionDuration: 0,
       // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
       // Without the transform, it's measured in the chart's top left corner.
@@ -207,9 +248,24 @@ function drawChart(chart, points, pairings, tooltipPosition) {
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
       position: tooltipPosition,
     },
+    brush: {xAxisIndex: 0, seriesIndex: [], brushStyle: {color: 'var(--text)', opacity: 0.15}},
+    toolbox: {show: false}, // the brush's buttons
     series: [...lines, ...bands, ...(everyRun ? runs : [])],
-  }, {notMerge: true});
+  });
   drawEvents(chart, points);
+  if (matchMedia('(hover: none)').matches) return; // on a touch screen, dragging scrolls the page
+  chart.dispatchAction({type: 'takeGlobalCursor', key: 'brush', brushOption: {brushType: 'lineX'}});
+}
+
+// Dragging across a chart sets the date picker to the dates of these commits.
+function selectDatesOnDrag(chart, points) {
+  chart.on('brush', () => chart.updateLabelLayout()); // otherwise, the labels next to the lines move
+  chart.on('brushEnd', ({areas: [{range: [left, right], coordRange: [first, last]}]}) => {
+    chart.dispatchAction({type: 'brush', areas: []});
+    if (right - left <= 4) return; // a click
+    const dates = selected(points).slice(first, last + 1).map(({date}) => date).sort(); // they aren't always in order
+    if (dates.length > 1) location.hash = `${dates[0]}..${dates.at(-1)}`;
+  });
 }
 
 // A click anywhere in the plot opens the commits since the previous point on GitHub.
@@ -218,7 +274,8 @@ function openCommitsOnClick(chart, points) {
   chart.getZr().on('click', ({offsetX, offsetY}) => {
     if (matchMedia('(hover: none)').matches) return; // on a touch screen, a tap shows the tooltip
     if (!chart.containPixel('grid', [offsetX, offsetY])) return;
-    const i = chart.convertFromPixel({xAxisIndex: 0}, offsetX);
+    const i = points.indexOf(selected(points)[chart.convertFromPixel({xAxisIndex: 0}, offsetX)]);
+    if (i < 0) return;
     const {sha} = points[i];
     window.open(i > 0 ? `${QUIC_GO}/compare/${points[i - 1].sha}...${sha}` : `${QUIC_GO}/commit/${sha}`);
   });
@@ -238,7 +295,10 @@ async function main() {
 
   document.querySelector('#built').textContent = data.built;
   const newestPoints = Object.values(data.tests).flatMap(points => points.slice(-1));
-  if (newestPoints.length) showLatestResult(newestPoints);
+  if (newestPoints.length) {
+    showLatestResult(newestPoints);
+    initDatePicker(Object.values(data.tests).flat());
+  }
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
     const points = data.tests[test];
@@ -250,9 +310,12 @@ async function main() {
     const chart = echarts.init(element, null, {renderer: 'svg'});
     element.insertAdjacentHTML('beforebegin', '<div class="events"></div>');
     const tooltipPosition = steadyTooltip(chart);
-    const draw = () => drawChart(chart, points, PAIRINGS[role], tooltipPosition);
+    const draw = () => drawChart(chart, selected(points), PAIRINGS[role], tooltipPosition);
     draw();
     openCommitsOnClick(chart, points);
+    selectDatesOnDrag(chart, points);
+    window.addEventListener('hashchange', draw);
+    chart.getZr().on('contextmenu', draw); // otherwise, a right click starts a drag
     document.querySelector('#controls').addEventListener('change', draw);
     window.addEventListener('resize', () => {
       chart.resize();
