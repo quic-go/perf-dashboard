@@ -18,13 +18,15 @@ class RunBenchmarkTest(unittest.TestCase):
             "Result: Download 20000000000 bytes @ 8000000 kbps (20000.000 ms)."
         )
         client.run.return_value.stderr = ""
-        result = MsQuicImplementation().run_throughput_test(
+        result = MsQuicImplementation("master").run_throughput_test(
             client, "server", 20_000_000_000
         )
         self.assertEqual(result.bytes, 20_000_000_000)
         self.assertIn("-down:20gb", client.run.call_args.args[0])
         with self.assertRaises(ValueError):
-            MsQuicImplementation().run_throughput_test(client, "server", 20_000_000_001)
+            MsQuicImplementation("master").run_throughput_test(
+                client, "server", 20_000_000_001
+            )
 
     def test_downloads(self) -> None:
         quic_go_output = (

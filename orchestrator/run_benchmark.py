@@ -95,7 +95,7 @@ def main() -> int:
     qlog_dir = os.environ.get("QLOGDIR")
     implementations = {
         "quic-go": QuicGoImplementation(args.quic_go_variant),
-        "msquic": MsQuicImplementation(),
+        "msquic": MsQuicImplementation(args.quic_go_variant),
     }
     server_implementation = implementations[args.server_implementation]
     client_implementation = implementations[args.client_implementation]

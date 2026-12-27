@@ -8,12 +8,6 @@ from quic_implementation import (
     ThroughputResult,
 )
 
-_SECNETPERF = (
-    "env",
-    "OPENSSL_CONF=/opt/msquic/openssl.cnf",  # only enables X25519MLKEM768
-    "/opt/msquic/build/bin/Release/secnetperf",
-)
-
 
 def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
     if test == "handshake":
@@ -38,13 +32,21 @@ def _parse_result(output: str, test: str) -> ThroughputResult | HandshakeResult:
 
 
 class MsQuicImplementation(QuicImplementation):
+    def __init__(self, variant: str) -> None:
+        self.secnetperf = (
+            "env",
+            "OPENSSL_CONF=/opt/msquic/openssl.cnf",  # only enables X25519MLKEM768
+            f"QUIC_GO_VARIANT={variant}",  # lets a backfill use the MsQuic of that day
+            "/opt/msquic/build/bin/Release/secnetperf",
+        )
+
     def server_command(self, test: str) -> tuple[str, ...]:
         # Line-buffer stdout. Otherwise, the statistics would still be buffered
         # when the server is killed at the end of the benchmark.
         command = (
             "stdbuf",
             "-oL",
-            *_SECNETPERF,
+            *self.secnetperf,
             "-exec:maxtput",
             "-bind:0.0.0.0",
             # Only allow AES-128-GCM, the cipher suite that quic-go's server picks.
@@ -75,7 +77,7 @@ class MsQuicImplementation(QuicImplementation):
             raise ValueError("MsQuic cannot represent this download size exactly")
         completed = client.run(
             (
-                *_SECNETPERF,
+                *self.secnetperf,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-exec:maxtput",
@@ -100,7 +102,7 @@ class MsQuicImplementation(QuicImplementation):
     ) -> HandshakeResult:
         completed = client.run(
             (
-                *_SECNETPERF,
+                *self.secnetperf,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-scenario:hps",
