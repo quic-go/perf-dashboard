@@ -4,7 +4,7 @@ This directory contains one Terraform root per cloud provider. Each creates the 
 
 - `infra/aws`: launches an EC2 node from the latest `quic-perf-runner-<architecture>` AMI in `aws_source_region`, copying it to `location` when needed.
 - `infra/gcp`: launches a Compute Engine node from the `quic-perf-runner-<architecture>` image family.
-- `infra/azure`: launches an Azure VM from the latest published version of `quic-perf-runner-<architecture>` in the `quicperfrunner` Compute Gallery, creating a temporary regional copy when needed.
+- `infra/azure`: launches an Azure VM from the latest published version of `quic-perf-runner-<architecture>` in the `quicperfrunner` Compute Gallery, creating a temporary regional copy when needed. If both nodes are in Azure, they are connected over a private network.
 
 Common variables:
 
@@ -24,4 +24,4 @@ Provider variables:
 
 Outputs:
 
-- `nodes`: the nodes by role, each with provider, region, zone, machine type, image ID, and public IP.
+- `nodes`: the nodes by role, each with provider, region, zone, machine type, image ID, and public IP. If the two nodes are connected by a private network, also the private IP.

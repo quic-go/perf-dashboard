@@ -89,7 +89,7 @@ resource "azurerm_resource_group_template_deployment" "runner" {
 
 resource "azurerm_virtual_network" "node" {
   name                = "${var.name}-vnet"
-  address_space       = ["10.42.0.0/16"]
+  address_space       = [var.address_space]
   location            = var.location
   resource_group_name = var.azure_resource_group
 
@@ -100,7 +100,7 @@ resource "azurerm_subnet" "node" {
   name                 = "default"
   resource_group_name  = var.azure_resource_group
   virtual_network_name = azurerm_virtual_network.node.name
-  address_prefixes     = ["10.42.0.0/24"]
+  address_prefixes     = [var.address_space]
 }
 
 resource "azurerm_public_ip" "node" {

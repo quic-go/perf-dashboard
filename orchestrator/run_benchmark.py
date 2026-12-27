@@ -68,7 +68,7 @@ def main() -> int:
     common.add_argument("--client-ssh-port", default=22, type=_port)
     common.add_argument(
         "--server-address",
-        help="server address reachable from the client (defaults to --server-host)",
+        help="the server's address on a private network with the client (defaults to --server-host)",
     )
     common.add_argument("--user", default="perf")
     common.add_argument(
@@ -118,7 +118,9 @@ def main() -> int:
         "quic_go_variant": args.quic_go_variant,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "status": "failed",
-        "parameters": parameters | TLS,
+        "parameters": parameters
+        | TLS
+        | {"network": "private" if args.server_address else "public"},
         "qlog": bool(qlog_dir),
         "build_info": {},
     }

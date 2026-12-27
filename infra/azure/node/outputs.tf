@@ -8,3 +8,11 @@ output "node" {
     public_ip    = azurerm_public_ip.node.ip_address
   }
 }
+
+output "private_ip" {
+  value = azurerm_linux_virtual_machine.node.private_ip_address
+}
+
+output "network" {
+  value = azurerm_virtual_network.node
+}

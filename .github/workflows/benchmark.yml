@@ -153,7 +153,8 @@ jobs:
       - name: Read node info
         id: nodes
         run: |
-          jq -r '"server_ip=\(.server.public_ip)", "client_ip=\(.client.public_ip)"' \
+          jq -r '"server_ip=\(.server.public_ip)", "client_ip=\(.client.public_ip)",
+            "server_private_ip=\(.server.private_ip // "")"' \
             "${RUNNER_TEMP}/nodes/nodes.json" >> "${GITHUB_OUTPUT}"
 
       - name: Install SSH key
@@ -172,6 +173,7 @@ jobs:
           RUNS: ${{ inputs.runs }}
           QUIC_GO_VARIANTS: ${{ inputs.quic_go_variants }}
           QLOGDIR: ${{ inputs.qlog && 'qlogs' || '' }}
+          SERVER_PRIVATE_IP: ${{ steps.nodes.outputs.server_private_ip }}
         run: |
           if [[ "${SCENARIO}" == throughput ]]; then
             parameters=(--download-bytes "${DOWNLOAD_BYTES}")
@@ -186,6 +188,7 @@ jobs:
                 --identity-file "${RUNNER_TEMP}/quic-perf" \
                 --server-host "${{ steps.nodes.outputs.server_ip }}" \
                 --client-host "${{ steps.nodes.outputs.client_ip }}" \
+                ${SERVER_PRIVATE_IP:+--server-address "${SERVER_PRIVATE_IP}"} \
                 --server-implementation "${{ matrix.server_implementation }}" \
                 --client-implementation "${{ matrix.client_implementation }}" \
                 --quic-go-variant "${variant}" \
