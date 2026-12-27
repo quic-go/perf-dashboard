@@ -90,6 +90,7 @@ function initDatePicker(points) {
     calendar.tentative = undefined;
   };
   show();
+  document.querySelector('#dates').hidden = false;
   picker.addEventListener('beforetoggle', show); // forgets a range that was only half picked
   window.addEventListener('hashchange', show);
   calendar.addEventListener('change', () => {
