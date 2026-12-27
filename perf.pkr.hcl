@@ -130,6 +130,14 @@ source "amazon-ebs" "ubuntu" {
     delete_on_termination = true
   }
 
+  # lets the nightly cleanup find the leftovers of a killed build
+  run_tags = {
+    Name      = "quic-perf-runner"
+    ManagedBy = "perf-dashboard"
+    RunId     = "quic-perf-aws-packer"
+    CreatedAt = timestamp()
+  }
+
   tags = {
     Name      = local.image_family
     ManagedBy = "packer"
@@ -153,6 +161,12 @@ source "googlecompute" "ubuntu" {
   disable_default_service_account = true
 
   tags = ["packer"]
+
+  # lets the nightly cleanup find the leftovers of a killed build
+  labels = {
+    managed_by = "perf-dashboard"
+    run_id     = "quic-perf-gcp-packer"
+  }
 }
 
 source "azure-arm" "ubuntu" {
