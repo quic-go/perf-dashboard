@@ -68,7 +68,7 @@ def main() -> int:
     common.add_argument("--client-ssh-port", default=22, type=_port)
     common.add_argument(
         "--server-address",
-        help="server address reachable from the client (defaults to --server-host)",
+        help="the server's address on a private network with the client (defaults to --server-host)",
     )
     common.add_argument("--user", default="perf")
     common.add_argument(
@@ -110,6 +110,7 @@ def main() -> int:
             }
         case _:
             raise ValueError(f"unsupported benchmark: {args.test}")
+    parameters["network"] = "private" if args.server_address else "public"
 
     record = {
         "test": args.test,

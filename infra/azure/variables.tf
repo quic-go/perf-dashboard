@@ -6,6 +6,10 @@ variable "location" {
   type = string
 }
 
+variable "node_locations" {
+  type = map(string)
+}
+
 variable "machine_type" {
   type    = string
   default = "Standard_D2s_v5"

@@ -58,6 +58,7 @@ env:
   TF_VAR_gcp_project_id: ${{ vars.GCP_PROJECT_ID }}
   TF_VAR_azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_azure_resource_group: ${{ vars.AZURE_RESOURCE_GROUP }}
+  TF_VAR_node_locations: '{ server = "${{ inputs.server_location }}", client = "${{ inputs.client_location }}" }'
   TF_VAR_image: ${{ inputs.image }}
   TF_VAR_azure_image_version: ${{ inputs.azure_image_version }}
   TF_VAR_ssh_public_key: ${{ vars.SSH_PUBLIC_KEY_PRIMARY }}
@@ -170,7 +171,7 @@ jobs:
         run: |
           server_node="${RUNNER_TEMP}/server-node/node.json"
           client_node="${RUNNER_TEMP}/client-node/node.json"
-          jq -r '"server_ip=\(.public_ip)"' "${server_node}" >> "${GITHUB_OUTPUT}"
+          jq -r '"server_ip=\(.public_ip)", "server_private_ip=\(.private_ip // "")"' "${server_node}" >> "${GITHUB_OUTPUT}"
           jq -r '"client_ip=\(.public_ip)"' "${client_node}" >> "${GITHUB_OUTPUT}"
 
       - name: Install SSH key
@@ -202,6 +203,7 @@ jobs:
               python3 orchestrator/run_benchmark.py "${SCENARIO}" "${parameters[@]}" \
                 --identity-file "${RUNNER_TEMP}/quic-perf" \
                 --server-host "${{ steps.nodes.outputs.server_ip }}" \
+                --server-address "${{ steps.nodes.outputs.server_private_ip }}" \
                 --client-host "${{ steps.nodes.outputs.client_ip }}" \
                 --server-implementation "${{ matrix.server_implementation }}" \
                 --client-implementation "${{ matrix.client_implementation }}" \
