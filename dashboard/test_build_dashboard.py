@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from build_dashboard import TLS, build
+from build_dashboard import COMMON_PARAMS, build
 
 HISTORY = [
     {"sha": sha, "date": "2026-12-20", "subject": f"change {sha}"} for sha in "abc"
@@ -28,7 +28,7 @@ def report(commit, results, run=1, msquic="1111"):
                 "started_at": f"2026-12-20T03:0{i}:00+00:00",
                 "status": "failed" if rate is None else "success",
                 "qlog": False,
-                "parameters": {"download_bytes": 3_000_000_000, **TLS},
+                "parameters": {"download_bytes": 3_000_000_000, **COMMON_PARAMS},
                 "build_info": {
                     "server": {"implementations": copy.deepcopy(versions)},
                     "client": {"implementations": copy.deepcopy(versions)},
@@ -46,7 +46,7 @@ def handshake_report(commit, handshakes_per_second):
         node.update(region="westus2", machine_type="Standard_D2ps_v6")
     r["results"][0].update(
         test="handshake",
-        parameters={"concurrency": 32, "duration_seconds": 12, **TLS},
+        parameters={"concurrency": 32, "duration_seconds": 12, **COMMON_PARAMS},
         measurements={"handshakes_per_second": handshakes_per_second},
     )
     return r
