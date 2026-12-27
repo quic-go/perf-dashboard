@@ -297,7 +297,7 @@ build {
 
       "echo '=== Cloning microsoft/msquic to /opt/msquic ==='",
       "sudo git clone --depth 1 --branch main --single-branch https://github.com/microsoft/msquic.git /opt/msquic",
-      "sudo git -C /opt/msquic submodule update --init --recursive --depth 1",
+      "sudo git -C /opt/msquic submodule update --init --depth 1 submodules/quictls",
       "sudo git -C /opt/msquic apply /tmp/secnetperf-flow-control-window.patch",
       "sudo git -C /opt/msquic apply /tmp/secnetperf-no-retry.patch",
 
