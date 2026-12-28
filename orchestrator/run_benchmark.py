@@ -21,12 +21,14 @@ def _check_tls(
 ) -> None:
     # MsQuic doesn't report the key exchange. Capture the ServerHello of another
     # connection instead. A capture during the benchmark would affect the result.
+    client.run(("rm", "-f", "/tmp/tls.pcap"), timeout=10)
     client.run(
         "dumpcap -q -p -i any -f 'udp port 4433' -a duration:5 -w /tmp/tls.pcap "
-        ">/dev/null 2>&1 </dev/null &",
-        timeout=10,
+        ">/dev/null 2>&1 </dev/null & "
+        # dumpcap creates the file once it's capturing
+        "until [ -e /tmp/tls.pcap ]; do sleep 0.1; done",
+        timeout=30,
     )
-    time.sleep(2)  # wait for dumpcap to start
     implementation.run_throughput_test(client, server_address, 1_000)
     client.run("pidwait dumpcap", check=False, timeout=10)  # fails if it has exited
     tshark = (
