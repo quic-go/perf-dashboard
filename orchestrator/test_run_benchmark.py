@@ -66,7 +66,6 @@ class RunBenchmarkTest(unittest.TestCase):
         self.assertNotIn("measurements", record)
         self.assertEqual(record["parameters"]["download_bytes"], 3_000_000_000)
 
-    @patch("time.sleep", Mock())
     def test_unexpected_key_exchange(self) -> None:
         client = Mock()
         client.run.return_value.stdout = "29\t0x1301\n"
