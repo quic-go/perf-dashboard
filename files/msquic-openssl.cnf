@@ -1,5 +1,5 @@
-# secnetperf doesn't have an option for the key exchange, but MsQuic's TLS
-# library applies this config if OPENSSL_CONF points to it.
+# MsQuic doesn't have a setting for the key exchange, but its TLS library
+# applies this config if OPENSSL_CONF points to it.
 
 openssl_conf = openssl_init
 
