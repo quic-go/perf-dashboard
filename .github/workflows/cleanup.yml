@@ -163,7 +163,7 @@ jobs:
               echo "Would delete GCP instance in ${zone}: ${instance_name}"
             else
               echo "Deleting GCP instance in ${zone}: ${instance_name}"
-              gcloud compute instances delete "${instance_name}" --zone "${zone}" --quiet
+              gcloud compute instances delete "${instance_name}" --zone "${zone}" --delete-disks=all --quiet
             fi
           done <<< "${instances}"
       - name: Delete old images, keeping the newest
