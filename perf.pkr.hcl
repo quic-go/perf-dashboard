@@ -307,6 +307,11 @@ build {
       "sudo cmake -S /tmp/msquic-perf -B /opt/msquic/build",
       "sudo make -C /opt/msquic/build msquic-perf",
       "sudo install -m 0644 /tmp/msquic-openssl.cnf /opt/msquic/openssl.cnf",
+
+      # With an RSA-2048 certificate, handshake benchmarks would mostly measure
+      # RSA signing. quic-go/perf uses ECDSA P-384 as well.
+      "sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -subj /CN=localhost -keyout /opt/msquic/key.pem -out /opt/msquic/cert.pem",
+      "sudo chmod 0644 /opt/msquic/key.pem",
     ]
   }
 

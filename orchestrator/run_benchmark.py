@@ -14,6 +14,7 @@ from quic_go import QuicGoImplementation
 from quic_implementation import QuicImplementation, SSHNode
 
 TLS = {"key_exchange": "X25519MLKEM768", "cipher_suite": "TLS_AES_128_GCM_SHA256"}
+CERTIFICATE = "ECDSA P-384"
 
 
 def _check_tls(
@@ -44,6 +45,14 @@ def _check_tls(
     # The IANA code points of the values in TLS. Packets can be captured repeatedly.
     if set(output.splitlines()) != {"4588\t0x1301"}:
         raise ValueError(f"expected {TLS}, got {output!r}")
+    # The certificate is encrypted, but it doesn't depend on the client.
+    output = client.run(
+        f"openssl s_client -quic -alpn perf -connect {server_address}:4433 </dev/null",
+        capture_output=True,
+        timeout=30,
+    ).stdout
+    if "Peer signature type: ecdsa_secp384r1_sha384\n" not in output:
+        raise ValueError(f"expected an {CERTIFICATE} certificate, got {output!r}")
 
 
 def _positive_int(value: str) -> int:
@@ -109,6 +118,7 @@ def main() -> int:
             parameters = {
                 "concurrency": args.concurrency,
                 "duration_seconds": args.duration_seconds,
+                "certificate": CERTIFICATE,  # doesn't affect the throughput
             }
         case _:
             raise ValueError(f"unsupported benchmark: {args.test}")
