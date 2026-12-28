@@ -8,10 +8,10 @@ from quic_implementation import (
     ThroughputResult,
 )
 
-_SECNETPERF = (
+_MSQUIC_PERF = (
     "env",
     "OPENSSL_CONF=/opt/msquic/openssl.cnf",  # only enables X25519MLKEM768
-    "/opt/msquic/build/bin/Release/secnetperf",
+    "/opt/msquic/build/msquic-perf",
 )
 
 
@@ -44,14 +44,9 @@ class MsQuicImplementation(QuicImplementation):
         command = (
             "stdbuf",
             "-oL",
-            *_SECNETPERF,
+            *_MSQUIC_PERF,
             "-exec:maxtput",
             "-bind:0.0.0.0",
-            # Only allow AES-128-GCM, the cipher suite that quic-go's server picks.
-            # MsQuic's server would pick AES-256-GCM. The value is a bitmask, defined
-            # as QUIC_ALLOWED_CIPHER_SUITE_FLAGS in MsQuic's src/inc/msquic.h:
-            # 1 = AES-128-GCM, 2 = AES-256-GCM, 4 = ChaCha20-Poly1305
-            "-cipher:1",
         )
         if test == "throughput":
             # Print each connection's statistics when it closes. In handshake
@@ -65,7 +60,7 @@ class MsQuicImplementation(QuicImplementation):
         server_address: str,
         download_bytes: int,
     ) -> ThroughputResult:
-        # secnetperf parses the number with atoi before applying the unit.
+        # msquic-perf parses the number with atoi before applying the unit.
         size, unit = download_bytes, ""
         for next_unit in ("kb", "mb", "gb"):
             if size % 1000:
@@ -75,7 +70,7 @@ class MsQuicImplementation(QuicImplementation):
             raise ValueError("MsQuic cannot represent this download size exactly")
         completed = client.run(
             (
-                *_SECNETPERF,
+                *_MSQUIC_PERF,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-exec:maxtput",
@@ -100,7 +95,7 @@ class MsQuicImplementation(QuicImplementation):
     ) -> HandshakeResult:
         completed = client.run(
             (
-                *_SECNETPERF,
+                *_MSQUIC_PERF,
                 f"-target:{server_address}",
                 "-port:4433",
                 "-scenario:hps",

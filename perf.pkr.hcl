@@ -281,18 +281,9 @@ build {
     ]
   }
 
-  # secnetperf's client uses MsQuic's default 16 MiB connection flow-control
-  # window, which limits a download to 16 MiB per RTT. The patch raises it to
-  # 1 GiB, like quic-go/perf, so that flow control doesn't limit the throughput.
   provisioner "file" {
-    source      = "${path.root}/patches/secnetperf-flow-control-window.patch"
-    destination = "/tmp/secnetperf-flow-control-window.patch"
-  }
-
-  # secnetperf's server would throttle handshake benchmarks by sending Retry.
-  provisioner "file" {
-    source      = "${path.root}/patches/secnetperf-no-retry.patch"
-    destination = "/tmp/secnetperf-no-retry.patch"
+    source      = "${path.root}/msquic-perf"
+    destination = "/tmp"
   }
 
   provisioner "file" {
@@ -300,8 +291,7 @@ build {
     destination = "/tmp/msquic-openssl.cnf"
   }
 
-  # Build MsQuic with the perf tool enabled. It has to use the system's libcrypto,
-  # since the one it bundles is too old for ML-KEM.
+  # Build MsQuic and a benchmark tool based on its secnetperf.
   provisioner "shell" {
     environment_vars = ["DEBIAN_FRONTEND=noninteractive"]
     inline = [
@@ -312,13 +302,10 @@ build {
       "echo '=== Cloning microsoft/msquic to /opt/msquic ==='",
       "sudo git clone --depth 1 --branch main --single-branch https://github.com/microsoft/msquic.git /opt/msquic",
       "sudo git -C /opt/msquic submodule update --init --depth 1 submodules/quictls",
-      "sudo git -C /opt/msquic apply /tmp/secnetperf-flow-control-window.patch",
-      "sudo git -C /opt/msquic apply /tmp/secnetperf-no-retry.patch",
 
-      "echo '=== Building MsQuic with QUIC_BUILD_PERF=ON ==='",
-      "sudo mkdir -p /opt/msquic/build",
-      "cd /opt/msquic/build && sudo cmake -G 'Unix Makefiles' -DQUIC_BUILD_PERF=ON -DQUIC_USE_SYSTEM_LIBCRYPTO=ON ..",
-      "sudo make -C /opt/msquic/build",
+      "echo '=== Building msquic-perf ==='",
+      "sudo cmake -S /tmp/msquic-perf -B /opt/msquic/build",
+      "sudo make -C /opt/msquic/build msquic-perf",
       "sudo install -m 0644 /tmp/msquic-openssl.cnf /opt/msquic/openssl.cnf",
     ]
   }
