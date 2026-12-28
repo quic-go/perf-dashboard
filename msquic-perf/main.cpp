@@ -15,7 +15,10 @@ int main(int argc, char* argv[]) {
     // so the server would start sending Retry at about 30 concurrent handshakes.
     MsQuicGlobalSettings().SetRetryMemoryLimit(UINT16_MAX).Set();
 
-    QUIC_CREDENTIAL_CONFIG Credential = *CxPlatGetSelfSignedCert(CXPLAT_SELF_SIGN_CERT_USER, FALSE, nullptr);
+    QUIC_CERTIFICATE_FILE Certificate{"/opt/msquic/key.pem", "/opt/msquic/cert.pem"};
+    QUIC_CREDENTIAL_CONFIG Credential{};
+    Credential.Type = QUIC_CREDENTIAL_TYPE_CERTIFICATE_FILE;
+    Credential.CertificateFile = &Certificate;
     // quic-go's server picks AES-128-GCM, but MsQuic's would pick AES-256-GCM.
     Credential.Flags |= QUIC_CREDENTIAL_FLAG_SET_ALLOWED_CIPHER_SUITES;
     Credential.AllowedCipherSuites = QUIC_ALLOWED_CIPHER_SUITE_AES_128_GCM_SHA256;
