@@ -354,7 +354,8 @@ build {
     inline = [
       "set -eu",
       "sudo install -o root -g root -m 0644 /tmp/99-socket-buffers.conf /etc/sysctl.d/99-socket-buffers.conf",
-      "rm /tmp/99-socket-buffers.conf",
+      "sudo install -o root -g root -m 0644 /tmp/99-open-files.conf /etc/security/limits.d/99-open-files.conf",
+      "rm /tmp/99-socket-buffers.conf /tmp/99-open-files.conf",
       "sudo sysctl -p /etc/sysctl.d/99-socket-buffers.conf",
     ]
   }
