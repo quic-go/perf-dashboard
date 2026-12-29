@@ -56,8 +56,8 @@ jobs:
       scenario: throughput
       server_location: ${{ inputs.server_location }}
       client_location: ${{ inputs.client_location }}
-      server_machine_type: ${{ (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
-      client_machine_type: ${{ (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      server_machine_type: ${{ (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v7') || 'c4a-highcpu-2' }}
+      client_machine_type: ${{ (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v7') || 'c4a-highcpu-2' }}
       image: quic-perf-experiment
       quic_go_variants: master ${{ inputs.variants }}
       msquic_baseline: ${{ inputs.msquic_baseline }}

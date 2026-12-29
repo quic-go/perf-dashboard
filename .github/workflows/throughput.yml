@@ -124,10 +124,10 @@ on:
         type: choice
         options: *locations
       server_machine_type:
-        description: Server VM type (blank for c8g.large, Standard_D8ps_v6 or c4a-highcpu-2)
+        description: Server VM type (blank for c8g.large, Standard_D8ps_v7 or c4a-highcpu-2)
         type: string
       client_machine_type:
-        description: Client VM type (blank for c8g.large, Standard_D8ps_v6 or c4a-highcpu-2)
+        description: Client VM type (blank for c8g.large, Standard_D8ps_v7 or c4a-highcpu-2)
         type: string
       azure_image_version:
         description: Azure Gallery image version (latest unless pinned)
@@ -167,8 +167,8 @@ jobs:
       server_location: ${{ inputs.server_location }}
       client_location: ${{ inputs.client_location }}
       # Without a machine type, use this benchmark's default for the provider.
-      server_machine_type: ${{ inputs.server_machine_type || (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
-      client_machine_type: ${{ inputs.client_machine_type || (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v6') || 'c4a-highcpu-2' }}
+      server_machine_type: ${{ inputs.server_machine_type || (startsWith(inputs.server_location, 'aws ') && 'c8g.large') || (startsWith(inputs.server_location, 'azure ') && 'Standard_D8ps_v7') || 'c4a-highcpu-2' }}
+      client_machine_type: ${{ inputs.client_machine_type || (startsWith(inputs.client_location, 'aws ') && 'c8g.large') || (startsWith(inputs.client_location, 'azure ') && 'Standard_D8ps_v7') || 'c4a-highcpu-2' }}
       azure_image_version: ${{ inputs.azure_image_version }}
       download_bytes: ${{ fromJSON(inputs.download_bytes) }}
       qlog: ${{ inputs.qlog }}
