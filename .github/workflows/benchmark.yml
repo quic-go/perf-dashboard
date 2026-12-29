@@ -141,7 +141,7 @@ jobs:
             ${{ runner.temp }}/${{ matrix.role }}-node/terraform.tfstate
             ${{ runner.temp }}/${{ matrix.role }}-node/node.json
             ${{ runner.temp }}/${{ matrix.role }}-node/terraform.tfvars.json
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: ignore
 
   benchmark:
