@@ -92,6 +92,7 @@ function drawEvents(chart, points) {
   const pullRequests = []; // the positions of their lines, from right to left
   let top = 0;
   for (const [kind, {rows, url}] of Object.entries(EVENTS)) {
+    if (!document.querySelector(`#${kind}`).checked) continue;
     const ends = []; // where the next name has to end in each row
     for (let i = points.length - 1; i >= 0; i--) {
       const events = points[i].events.filter(event => event.kind === kind);
@@ -252,7 +253,7 @@ async function main() {
     const draw = () => drawChart(chart, points, PAIRINGS[role], tooltipPosition);
     draw();
     openCommitsOnClick(chart, points);
-    document.querySelector('#every-run').addEventListener('change', draw);
+    document.querySelector('#controls').addEventListener('change', draw);
     window.addEventListener('resize', () => {
       chart.resize();
       draw();
