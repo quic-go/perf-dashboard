@@ -6,7 +6,7 @@ const STYLES = {
   'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--orange)'},
   'quic-go<-msquic': {name: 'quic-go ← MsQuic', color: 'var(--blue)'},
   'msquic<-quic-go': {name: 'MsQuic ← quic-go', color: 'var(--blue)'},
-  'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--teal)'},
+  'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--gray)'},
 };
 
 // The pairings in each chart, by quic-go's role.
