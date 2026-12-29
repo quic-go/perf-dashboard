@@ -1,5 +1,5 @@
 name: Run experiment
-run-name: Experiment — ${{ inputs.variants }}, ${{ inputs.scenario == 'handshake' && format('handshakes in {0}', inputs.handshake_location) || format('{0} ← {1}', inputs.client_location, inputs.server_location) }}
+run-name: Experiment — ${{ inputs.variants }}, ${{ inputs.scenario == 'handshake' && format('handshakes in {0}, {1} tested', inputs.handshake_location, inputs.tested_side) || format('{0} ← {1}', inputs.client_location, inputs.server_location) }}
 
 on:
   workflow_dispatch:
@@ -27,6 +27,13 @@ on:
         description: Cloud provider and location for both nodes (handshake only)
         type: string
         default: azure / westus2
+      tested_side:
+        description: Side that limits the rate (handshake only)
+        type: choice
+        options:
+          - client
+          - server
+        default: server
       runs:
         description: Runs per variant and pairing
         type: number
@@ -66,8 +73,8 @@ jobs:
       server_location: ${{ inputs.handshake_location }}
       client_location: ${{ inputs.handshake_location }}
       # The same machine types and concurrency as in handshake.yml.
-      server_machine_type: ${{ (startsWith(inputs.handshake_location, 'aws ') && 'c8g.large') || (startsWith(inputs.handshake_location, 'azure ') && 'Standard_D2ps_v6') || 'c4d-highcpu-2' }}
-      client_machine_type: ${{ (startsWith(inputs.handshake_location, 'aws ') && 'c8g.large') || (startsWith(inputs.handshake_location, 'azure ') && 'Standard_D2ps_v6') || 'c4d-highcpu-2' }}
+      server_machine_type: ${{ (startsWith(inputs.handshake_location, 'aws ') && (inputs.tested_side == 'server' && 'c8i.large' || 'c8i.2xlarge')) || (startsWith(inputs.handshake_location, 'azure ') && (inputs.tested_side == 'server' && 'Standard_D2ps_v7' || 'Standard_D8ps_v7')) || (inputs.tested_side == 'server' && 'c4d-highcpu-2' || 'c4d-highcpu-8') }}
+      client_machine_type: ${{ (startsWith(inputs.handshake_location, 'aws ') && (inputs.tested_side == 'client' && 'c8i.large' || 'c8i.2xlarge')) || (startsWith(inputs.handshake_location, 'azure ') && (inputs.tested_side == 'client' && 'Standard_D2ps_v7' || 'Standard_D8ps_v7')) || (inputs.tested_side == 'client' && 'c4d-highcpu-2' || 'c4d-highcpu-8') }}
       concurrency: 32
       image: quic-perf-experiment
       quic_go_variants: master ${{ inputs.variants }}
