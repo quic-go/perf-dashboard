@@ -1,5 +1,5 @@
 name: Run handshake benchmark
-run-name: Handshake — ${{ inputs.location }}, ${{ inputs.concurrency }} concurrent handshakes
+run-name: Handshake — ${{ inputs.tested_side }} tested, ${{ inputs.location }}, ${{ inputs.concurrency }} concurrent handshakes
 
 on:
   workflow_dispatch:
@@ -118,18 +118,25 @@ on:
           - azure / westus
           - azure / westus2
           - azure / westus3
+      tested_side:
+        description: Side that limits the rate (2 vCPUs, the other one has 8)
+        required: true
+        type: choice
+        options:
+          - client
+          - server
       server_machine_type:
-        description: Server VM type (blank for c8g.large, Standard_D2ps_v6 or c4d-highcpu-2)
+        description: Server VM type (blank for c8i, Dpsv7 or c4d with 2 or 8 vCPUs)
         type: string
       client_machine_type:
-        description: Client VM type (blank for c8g.large, Standard_D2ps_v6 or c4d-highcpu-2)
+        description: Client VM type (blank for c8i, Dpsv7 or c4d with 2 or 8 vCPUs)
         type: string
       duration_seconds:
         description: Measurement duration per pairing in seconds
         type: number
         default: 12
       concurrency:
-        description: Concurrent handshakes (16 per vCPU of the default machine types)
+        description: Concurrent handshakes (16 per vCPU of the tested side)
         type: number
         required: true
         default: 32
@@ -158,9 +165,9 @@ jobs:
       scenario: handshake
       server_location: ${{ inputs.location }}
       client_location: ${{ inputs.location }}
-      # Without a machine type, use this benchmark's default for the provider.
-      server_machine_type: ${{ inputs.server_machine_type || (startsWith(inputs.location, 'aws ') && 'c8g.large') || (startsWith(inputs.location, 'azure ') && 'Standard_D2ps_v6') || 'c4d-highcpu-2' }}
-      client_machine_type: ${{ inputs.client_machine_type || (startsWith(inputs.location, 'aws ') && 'c8g.large') || (startsWith(inputs.location, 'azure ') && 'Standard_D2ps_v6') || 'c4d-highcpu-2' }}
+      # without a machine type, the tested side gets 2 vCPUs and the other one 8
+      server_machine_type: ${{ inputs.server_machine_type || (startsWith(inputs.location, 'aws ') && (inputs.tested_side == 'server' && 'c8i.large' || 'c8i.2xlarge')) || (startsWith(inputs.location, 'azure ') && (inputs.tested_side == 'server' && 'Standard_D2ps_v7' || 'Standard_D8ps_v7')) || (inputs.tested_side == 'server' && 'c4d-highcpu-2' || 'c4d-highcpu-8') }}
+      client_machine_type: ${{ inputs.client_machine_type || (startsWith(inputs.location, 'aws ') && (inputs.tested_side == 'client' && 'c8i.large' || 'c8i.2xlarge')) || (startsWith(inputs.location, 'azure ') && (inputs.tested_side == 'client' && 'Standard_D2ps_v7' || 'Standard_D8ps_v7')) || (inputs.tested_side == 'client' && 'c4d-highcpu-2' || 'c4d-highcpu-8') }}
       duration_seconds: ${{ fromJSON(inputs.duration_seconds) }}
       concurrency: ${{ fromJSON(inputs.concurrency) }}
       qlog: ${{ inputs.qlog }}
