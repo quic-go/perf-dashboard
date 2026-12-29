@@ -99,6 +99,7 @@ class MsQuicImplementation(QuicImplementation):
                 f"-target:{server_address}",
                 "-port:4433",
                 "-scenario:hps",
+                "-affinitize:1",  # otherwise, all threads can end up on one core
                 f"-conns:{concurrency}",
                 f"-runtime:{duration_seconds}s",
             ),
