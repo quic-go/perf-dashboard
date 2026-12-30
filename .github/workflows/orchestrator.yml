@@ -32,8 +32,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Cache Packer's plugins
-        uses: actions/cache@v6
+      - name: Restore Packer's plugins
+        uses: actions/cache/restore@v6
         with:
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ hashFiles('perf.pkr.hcl') }}

@@ -44,13 +44,18 @@ jobs:
         run: packer fmt -check -diff .
       # packer init only downloads missing plugins
       - &packer_plugins
-        name: Cache Packer's plugins
-        uses: actions/cache@v6
-        with:
+        id: plugins
+        name: Restore Packer's plugins
+        uses: actions/cache/restore@v6
+        with: &plugin_cache
           path: ~/.config/packer/plugins
           key: packer-plugins-${{ hashFiles('perf.pkr.hcl') }}
       - name: packer init
         run: packer init .
+      - name: Cache Packer's plugins
+        if: github.ref == 'refs/heads/master' && steps.plugins.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with: *plugin_cache
       - name: packer validate (Docker)
         run: packer validate -only=docker.ubuntu .
       - name: packer validate (AWS)
