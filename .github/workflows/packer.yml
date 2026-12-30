@@ -40,9 +40,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
-        with:
-          version: "1.15.2"
       - name: packer fmt -check
         run: packer fmt -check -diff .
       - name: packer init
@@ -86,9 +83,6 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_PACKER_SERVICE_ACCOUNT }}
-      - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
-        with:
-          version: "1.15.2"
       - name: packer init
         run: packer init .
       - name: packer build
@@ -141,9 +135,6 @@ jobs:
         with:
           aws-region: us-west-2
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
-      - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
-        with:
-          version: "1.15.2"
       - name: packer init
         run: packer init .
       - name: packer build
@@ -226,9 +217,6 @@ jobs:
               --tags ManagedBy=packer PackerLifecycle=retained \
               --output none
           done
-      - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3.4.0
-        with:
-          version: "1.15.2"
       - name: packer init
         run: packer init .
       - name: packer build
