@@ -42,6 +42,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: packer fmt -check
         run: packer fmt -check -diff .
+      # packer init only downloads missing plugins
+      - &packer_plugins
+        name: Cache Packer's plugins
+        uses: actions/cache@v6
+        with:
+          path: ~/.config/packer/plugins
+          key: packer-plugins-${{ hashFiles('perf.pkr.hcl') }}
       - name: packer init
         run: packer init .
       - name: packer validate (Docker)
@@ -77,6 +84,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - *packer_plugins
       - id: auth
         name: Authenticate to Google Cloud
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
@@ -130,6 +138,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - *packer_plugins
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -189,6 +198,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      - *packer_plugins
       - name: Authenticate to Azure
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
