@@ -152,6 +152,9 @@ source "googlecompute" "ubuntu" {
   image_name          = local.image_name
   image_family        = local.image_family
 
+  # creating the image can take longer than the default of 5 minutes
+  state_timeout = "15m"
+
   machine_type = var.architecture == "arm64" ? "t2a-standard-2" : "e2-medium"
   disk_size    = 20 # GB
 
