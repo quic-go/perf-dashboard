@@ -45,7 +45,7 @@ jobs:
           version: "1.15.2"
       - name: packer fmt -check
         run: packer fmt -check -diff .
-      # packer init only contacts HashiCorp's server if a plugin is missing
+      # packer init only downloads missing plugins
       - &packer_plugins
         name: Cache Packer's plugins
         uses: actions/cache@v6
