@@ -50,7 +50,7 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 <p id="latest"></p>
 <p id="error"></p>
 
-<h2>Throughput, short RTT <small>centralus → northcentralus · private network · Standard_D8ps_v6 · 3 GB download</small></h2>
+<h2>Throughput, short RTT <small>centralus → northcentralus · private network · Standard_D8ps_v7 · 3 GB download</small></h2>
 <div class="charts">
   <div class="card">
     <h3>quic-go as client <small>(receives)</small> <small class="unit">Gbit/s</small></h3>
@@ -62,7 +62,7 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
   </div>
 </div>
 
-<h2>Throughput, long RTT <small>westus2 → westus3 · private network · Standard_D8ps_v6 · 3 GB download</small></h2>
+<h2>Throughput, long RTT <small>westus2 → northcentralus · private network · Standard_D8ps_v7 · 3 GB download</small></h2>
 <div class="charts">
   <div class="card">
     <h3>quic-go as client <small>(receives)</small> <small class="unit">Gbit/s</small></h3>
@@ -74,15 +74,15 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
   </div>
 </div>
 
-<h2>Handshakes <small>westus2 · private network · Standard_D2ps_v6 · 32 concurrent for 12 s</small></h2>
+<h2>Handshakes <small>private network · tested side: Standard_D2ps_v7, other side: Standard_D8ps_v7 · 32 concurrent for 12 s</small></h2>
 <div class="charts">
   <div class="card">
     <h3>quic-go as client <small class="unit">handshakes/s</small></h3>
-    <div class="chart" data-test="hs" data-role="client"></div>
+    <div class="chart" data-test="hs-client" data-role="client"></div>
   </div>
   <div class="card">
     <h3>quic-go as server <small class="unit">handshakes/s</small></h3>
-    <div class="chart" data-test="hs" data-role="server"></div>
+    <div class="chart" data-test="hs-server" data-role="server"></div>
   </div>
 </div>
 

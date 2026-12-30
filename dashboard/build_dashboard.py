@@ -17,24 +17,36 @@ COMMON_PARAMS = {
     "cipher_suite": "TLS_AES_128_GCM_SHA256",
     "network": "private",
 }
+HANDSHAKE_PARAMS = {
+    "concurrency": 32,
+    "duration_seconds": 12,
+    "certificate": "ECDSA P-384",
+    **COMMON_PARAMS,
+}
 TESTS = {
     "tput-short": {
         "test": "throughput",
         "regions": {"server": "centralus", "client": "northcentralus"},
-        "machine": "Standard_D8ps_v6",
+        "machines": {"server": "Standard_D8ps_v7", "client": "Standard_D8ps_v7"},
         "params": {"download_bytes": 3_000_000_000, **COMMON_PARAMS},
     },
     "tput-long": {
         "test": "throughput",
-        "regions": {"server": "westus2", "client": "westus3"},
-        "machine": "Standard_D8ps_v6",
+        "regions": {"server": "westus2", "client": "northcentralus"},
+        "machines": {"server": "Standard_D8ps_v7", "client": "Standard_D8ps_v7"},
         "params": {"download_bytes": 3_000_000_000, **COMMON_PARAMS},
     },
-    "hs": {
+    "hs-client": {
         "test": "handshake",
-        "regions": {"server": "westus2", "client": "westus2"},
-        "machine": "Standard_D2ps_v6",
-        "params": {"concurrency": 32, "duration_seconds": 12, **COMMON_PARAMS},
+        "regions": {"server": "eastus2", "client": "eastus2"},
+        "machines": {"server": "Standard_D8ps_v7", "client": "Standard_D2ps_v7"},
+        "params": HANDSHAKE_PARAMS,
+    },
+    "hs-server": {
+        "test": "handshake",
+        "regions": {"server": "southcentralus", "client": "southcentralus"},
+        "machines": {"server": "Standard_D2ps_v7", "client": "Standard_D8ps_v7"},
+        "params": HANDSHAKE_PARAMS,
     },
 }
 
@@ -70,7 +82,7 @@ def find_test(nodes, result):
             and result["parameters"] == test["params"]
             and all(
                 nodes[role]["region"] == region
-                and nodes[role]["machine_type"] == test["machine"]
+                and nodes[role]["machine_type"] == test["machines"][role]
                 for role, region in test["regions"].items()
             )
         ):
