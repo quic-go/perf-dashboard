@@ -15,6 +15,14 @@ const PAIRINGS = {
   server: ['quic-go<-quic-go', 'msquic<-quic-go', 'msquic<-msquic'],
 };
 
+// The events that are marked in the charts, from top to bottom, and how many rows of names they can take up.
+const EVENTS = {
+  'pull-request': {rows: 3, url: ({pr}) => `${QUIC_GO}/pull/${pr}`},
+  'go-version': {rows: 1, url: ({name}) => `https://go.dev/doc/devel/release#${name}`},
+  'release': {rows: 1, url: ({name}) => `${QUIC_GO}/releases/tag/${name}`},
+};
+const EVENT_ROW_HEIGHT = 18; // the line height of .events
+
 function median(values) {
   const sorted = values.toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -68,9 +76,54 @@ function steadyTooltip(chart) {
     if (dataIndex !== commit) [commit, y] = [dataIndex, mouseY];
     const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex) - width / 2;
     const left = Math.max(0, Math.min(x, chart.getWidth() - width));
-    const fitsAbove = chart.getDom().getBoundingClientRect().top + y - height > 10;
-    return [left, fitsAbove ? y - height - 10 : y + 10];
+    const {top} = chart.getDom().getBoundingClientRect();
+    const fitsAbove = Math.min(0, top) + y - height > 10; // without covering the names of the events
+    const fitsBelow = top + y + height + 10 <= innerHeight;
+    return [left, fitsAbove || !fitsBelow ? y - height - 10 : y + 10];
   };
+}
+
+// Draws a line for every event, with its name above the plot. If two names don't fit, the older event is left out.
+function drawEvents(chart, points) {
+  const container = chart.getDom().previousElementSibling;
+  container.replaceChildren();
+  const position = i => chart.convertToPixel({xAxisIndex: 0}, i);
+  const bottom = chart.convertToPixel({yAxisIndex: 0}, 0);
+  const pullRequests = []; // the positions of their lines, from right to left
+  let top = 0;
+  for (const [kind, {rows, url}] of Object.entries(EVENTS)) {
+    const ends = []; // where the next name has to end in each row
+    for (let i = points.length - 1; i >= 0; i--) {
+      const events = points[i].events.filter(event => event.kind === kind);
+      if (!events.length) continue;
+      const links = events.map(event =>
+        `<a href="${url(event)}" target="_blank">${echarts.format.encodeHTML(event.name)}</a>`);
+      container.insertAdjacentHTML('beforeend', `<div class="${kind}"><span>${links.join(', ')}</span></div>`);
+      const line = container.lastChild;
+      const name = line.firstChild;
+      const x = position(i);
+      const {width} = name.getBoundingClientRect();
+      let left = x - width; // the name ends at the line
+      if (kind !== 'pull-request') {
+        // It's centered above the line instead, if there's room between the lines of the pull requests.
+        const min = pullRequests.find(other => other < x) ?? 0;
+        const max = pullRequests.findLast(other => other > x) ?? position(points.length - 1);
+        left = Math.min(Math.max(min, x - width / 2), max - width);
+      }
+      left = Math.max(0, left);
+      const row = ends.findLastIndex(end => left + width > end) + 1; // so that its line doesn't cross another name
+      if (row >= rows) {
+        line.remove();
+        continue;
+      }
+      ends[row] = left - 8;
+      if (kind === 'pull-request') pullRequests.push(x);
+      line.style = `left: ${x}px; top: ${top + (row + 1) * EVENT_ROW_HEIGHT}px; bottom: ${-bottom}px`;
+      name.style.left = `${left - x}px`;
+    }
+    top += ends.length * EVENT_ROW_HEIGHT;
+  }
+  container.style.height = `${top}px`;
 }
 
 function drawChart(chart, points, pairings, tooltipPosition) {
@@ -135,13 +188,14 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     animation: false,
     aria: {enabled: true},
     textStyle: {fontFamily: 'system-ui, sans-serif'},
-    grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 20, bottom: hasRoomForLabels ? 0 : 70},
+    grid: {left: 0, right: hasRoomForLabels ? 170 : 0, top: 8, bottom: hasRoomForLabels ? 0 : 70},
     legend: {show: !hasRoomForLabels, selectedMode: false, bottom: 0, itemHeight: 5, textStyle: {color: 'var(--text)'}},
     xAxis: {type: 'category', data: points.map(point => point.date), axisLabel: {color: 'var(--muted)'}},
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
-      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--grid)'}}, // behind the bands
+      // It's behind the bands, and doesn't hide the lines of the events.
+      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--text)', opacity: 0.12}},
       enterable: true, // so that the link can be clicked
       transitionDuration: 0,
       // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
@@ -154,6 +208,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     },
     series: [...lines, ...bands, ...(everyRun ? runs : [])],
   }, {notMerge: true});
+  drawEvents(chart, points);
 }
 
 // A click anywhere in the plot opens the commits since the previous point on GitHub.
@@ -192,6 +247,7 @@ async function main() {
     }
     // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
     const chart = echarts.init(element, null, {renderer: 'svg'});
+    element.insertAdjacentHTML('beforebegin', '<div class="events"></div>');
     const tooltipPosition = steadyTooltip(chart);
     const draw = () => drawChart(chart, points, PAIRINGS[role], tooltipPosition);
     draw();

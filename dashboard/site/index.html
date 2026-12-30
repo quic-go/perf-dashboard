@@ -18,6 +18,8 @@
   --orange: light-dark(#b35300, #ff9d47);
   --blue: light-dark(#1f6fb4, #6fb5ec);
   --gray: light-dark(#555555, #dddddd);
+  --purple: light-dark(#8a3ab9, #cf96f5);
+  --cyan: light-dark(#0097c0, #00add8);
 }
 body {
   max-width: 1140px;
@@ -37,9 +39,18 @@ p, footer { margin: 0; color: var(--muted); font-size: 14px; }
 label { display: inline-block; margin-top: 20px; }
 #error { color: var(--red); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr)); gap: 14px; }
-.card { padding: 12px; background: var(--card); }
+.card { padding: 12px; background: var(--card); overflow-x: clip; } /* until it's redrawn, a chart keeps its old width when the phone is rotated */
 .unit { float: right; }
-.chart { height: 300px; overflow-x: clip; } /* until it's redrawn, a chart keeps its old width when the phone is rotated */
+.events { --line: color-mix(in srgb, currentColor 40%, var(--card)); position: relative; z-index: 0; margin-top: 4px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.events div { position: absolute; border-left: 1px solid var(--line); }
+.events span { position: absolute; bottom: 100%; z-index: 2; padding: 0 3px; }
+.events a { display: inline-block; border-bottom: 1px solid var(--line); background: var(--card); line-height: 17px; text-decoration: none; }
+.events .pull-request { z-index: 1; } /* in front of other lines on the same commit, but behind all names */
+.pull-request span { padding-right: 0; }
+.pull-request a:last-child { padding-right: 3px; } /* the underline ends at the line */
+.go-version { color: var(--cyan); --line: color-mix(in srgb, #00add8 70%, var(--card)); } /* the color of the Go logo */
+.release { color: var(--purple); }
+.chart { position: relative; height: 288px; } /* in front of the events' lines */
 footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid); }
 </style>
 </head>
