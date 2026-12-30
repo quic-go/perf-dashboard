@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from build_dashboard import COMMON_PARAMS, HANDSHAKE_PARAMS, TESTS, build
+from build_dashboard import COMMON_PARAMS, HANDSHAKE_PARAMS, TESTS, add_events, build
 
 HISTORY = [
     {"sha": sha, "date": "2026-12-20", "subject": f"change {sha}"} for sha in "abc"
@@ -150,6 +150,31 @@ class BuildTest(unittest.TestCase):
                 "quic-go<-quic-go": {"values": [1.0], "failed": 0},
                 "msquic<-msquic": {"values": [4.0], "failed": 1},
             },
+        )
+
+    def test_events(self):
+        history = [
+            {"sha": "a", "tag": "v0.1.0", "subject": "change a (#1)"},
+            {"sha": "b", "tag": "v0.2.0", "subject": "change b (#2)"},
+            {"sha": "c", "tag": "", "subject": "change c (#3)"},
+            {"sha": "d", "tag": "", "subject": "change d (#4)"},
+        ]
+        points = [  # b wasn't measured
+            {"sha": "a", "go": "go1.1"},
+            {"sha": "c", "go": "go1.1"},
+            {"sha": "d", "go": "go1.2"},
+        ]
+        add_events(points, history, {"1": "smaller packets", "3": "larger queue"})
+        self.assertEqual(
+            [point["events"] for point in points],
+            [
+                [],  # there's no earlier point to compare it with
+                [
+                    {"kind": "release", "name": "v0.2.0"},
+                    {"kind": "pull-request", "name": "larger queue", "pr": "3"},
+                ],
+                [{"kind": "go-version", "name": "go1.2"}],
+            ],
         )
 
 

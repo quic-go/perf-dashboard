@@ -5,9 +5,11 @@ import json
 import subprocess
 from collections import Counter
 from datetime import datetime, timezone
+from itertools import pairwise
 from pathlib import Path
 
 DATA_JSON = Path(__file__).parent / "site" / "data.json"
+PULL_REQUESTS_JSON = Path(__file__).parent / "pull-requests.json"
 TIME_FORMAT = "%Y-%m-%d %H:%M UTC"
 
 # What the dashboard shows. Results from other machines or regions, or with other
@@ -60,18 +62,19 @@ def read_reports(measurements):
 
 
 def read_history(quic_go):
-    """The commits on quic-go's master branch, oldest first."""
+    """The commits on quic-go's master branch with their release tags, oldest first."""
     log = subprocess.run(
         ["git", "-C", quic_go, "log", "--first-parent", "--reverse"]
-        + ["--format=%H %cs %s", "origin/master"],
+        + ["--decorate-refs=refs/tags/v*"]
+        + ["--format=%H %cs %(decorate:prefix=,suffix=,tag=) %s", "origin/master"],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
     history = []
     for line in log.splitlines():
-        sha, date, subject = line.split(" ", 2)
-        history.append({"sha": sha, "date": date, "subject": subject})
+        sha, date, tag, subject = line.split(" ", 3)
+        history.append({"sha": sha, "date": date, "tag": tag, "subject": subject})
     return history
 
 
@@ -153,13 +156,36 @@ def build(reports, history):
     return tests, skipped
 
 
+def add_events(points, history, pull_requests):
+    """Adds the events to mark in the charts: what's new since the previous point."""
+    position = {commit["sha"]: i for i, commit in enumerate(history)}
+    for point in points:
+        point["events"] = []
+    for previous, point in pairwise(points):
+        events = point["events"]
+        if point["go"] != previous["go"]:
+            events.append({"kind": "go-version", "name": point["go"]})
+        start = position[previous["sha"]] + 1
+        end = position[point["sha"]] + 1
+        for commit in history[start:end]:
+            if commit["tag"]:
+                events.append({"kind": "release", "name": commit["tag"]})
+            for number, name in pull_requests.items():
+                if commit["subject"].endswith(f"(#{number})"):
+                    events.append({"kind": "pull-request", "name": name, "pr": number})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("measurements", help="a clone of quic-go/perf-measurements")
     parser.add_argument("quic_go", help="a clone of quic-go/quic-go")
     args = parser.parse_args()
 
-    tests, skipped = build(read_reports(args.measurements), read_history(args.quic_go))
+    history = read_history(args.quic_go)
+    tests, skipped = build(read_reports(args.measurements), history)
+    pull_requests = json.loads(PULL_REQUESTS_JSON.read_text())
+    for name, points in tests.items():
+        add_events(points, history, pull_requests[TESTS[name]["test"]])
     built = datetime.now(timezone.utc).strftime(TIME_FORMAT)
     DATA_JSON.write_text(json.dumps({"built": built, "tests": tests}))
 
