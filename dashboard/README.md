@@ -9,6 +9,6 @@ python3 dashboard/build_dashboard.py ../perf-measurements ../quic-go
 python3 -m http.server 8766 --bind 127.0.0.1 --directory dashboard/site
 ```
 
-`TESTS` in `build_dashboard.py` lists the machines, regions and parameters that the page shows. They are the defaults of the throughput and handshake workflows. All results for a quic-go commit are pooled into one point.
+`TESTS` in `build_dashboard.py` lists the machines, regions and parameters that the page shows. They are what `nightly.yml` starts. All results for a quic-go commit are pooled into one point.
 
 `.github/workflows/dashboard.yml` rebuilds the page every 6 hours, after benchmark runs started by hand, and when `dashboard/` changes on master. It pushes `site/` to the `build` branch, which the web server pulls.

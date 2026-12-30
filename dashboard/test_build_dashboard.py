@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from build_dashboard import COMMON_PARAMS, build
+from build_dashboard import COMMON_PARAMS, HANDSHAKE_PARAMS, TESTS, build
 
 HISTORY = [
     {"sha": sha, "date": "2026-12-20", "subject": f"change {sha}"} for sha in "abc"
@@ -17,8 +17,8 @@ def report(commit, results, run=1, msquic="1111"):
     return {
         "run": {"id": run},
         "nodes": {
-            "server": {"region": "centralus", "machine_type": "Standard_D8ps_v6"},
-            "client": {"region": "northcentralus", "machine_type": "Standard_D8ps_v6"},
+            "server": {"region": "centralus", "machine_type": "Standard_D8ps_v7"},
+            "client": {"region": "northcentralus", "machine_type": "Standard_D8ps_v7"},
         },
         "results": [
             {
@@ -40,13 +40,14 @@ def report(commit, results, run=1, msquic="1111"):
     }
 
 
-def handshake_report(commit, handshakes_per_second):
-    r = report(commit, [("quic-go", "quic-go", 1.0)])
-    for node in r["nodes"].values():
-        node.update(region="westus2", machine_type="Standard_D2ps_v6")
+def handshake_report(commit, tested_side, handshakes_per_second, run):
+    r = report(commit, [("quic-go", "quic-go", 1.0)], run=run)
+    for role, node in r["nodes"].items():
+        node["region"] = "eastus2" if tested_side == "client" else "southcentralus"
+        node["machine_type"] = f"Standard_D{2 if role == tested_side else 8}ps_v7"
     r["results"][0].update(
         test="handshake",
-        parameters={"concurrency": 32, "duration_seconds": 12, **COMMON_PARAMS},
+        parameters=HANDSHAKE_PARAMS,
         measurements={"handshakes_per_second": handshakes_per_second},
     )
     return r
@@ -64,7 +65,8 @@ class BuildTest(unittest.TestCase):
                     run=3,
                     msquic="2222",
                 ),
-                handshake_report("b", 955.25),
+                handshake_report("b", "client", 955.25, run=4),
+                handshake_report("b", "server", 1800.0, run=5),
             ],
             HISTORY,
         )
@@ -92,8 +94,12 @@ class BuildTest(unittest.TestCase):
         )
         self.assertEqual(tests["tput-long"], [])
         self.assertEqual(
-            tests["hs"][0]["results"],
+            tests["hs-client"][0]["results"],
             {"quic-go<-quic-go": {"values": [955.2], "failed": 0}},
+        )
+        self.assertEqual(
+            tests["hs-server"][0]["results"],
+            {"quic-go<-quic-go": {"values": [1800.0], "failed": 0}},
         )
 
     def test_skipped_results(self):
@@ -117,7 +123,7 @@ class BuildTest(unittest.TestCase):
         tests, skipped = build(
             [region, machine, download, tls, qlog, unreachable, images, branch], HISTORY
         )
-        self.assertEqual(tests, {"tput-short": [], "tput-long": [], "hs": []})
+        self.assertEqual(tests, {name: [] for name in TESTS})
         self.assertEqual(
             skipped,
             {

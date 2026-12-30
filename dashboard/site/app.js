@@ -181,8 +181,8 @@ async function main() {
   const data = await response.json();
 
   document.querySelector('#built').textContent = data.built;
-  const allPoints = Object.values(data.tests).flat();
-  if (allPoints.length) showLatestResult(allPoints);
+  const newestPoints = Object.values(data.tests).flatMap(points => points.slice(-1));
+  if (newestPoints.length) showLatestResult(newestPoints);
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
     const points = data.tests[test];
