@@ -269,10 +269,11 @@ build {
       "sudo install -d -o root -g root -m 0755 /opt/quic-go",
       "sudo git clone --depth 1 https://github.com/quic-go/perf.git /opt/quic-go/perf",
       "sudo git clone --depth 1 https://github.com/quic-go/quic-go.git /opt/quic-go/quic-go",
+      "sudo git clone --depth 1 https://github.com/quic-go/connect-ip-go.git /opt/quic-go/connect-ip-go",
 
       "echo '=== Creating Go workspace for quic-go/perf ==='",
       "cd /opt/quic-go",
-      "sudo go work init ./perf ./quic-go",
+      "sudo go work init ./perf ./quic-go ./connect-ip-go",
 
       "echo '=== Building quic-go-perf ==='",
       "sudo go build -o /opt/quic-go/perf/quic-go-perf ./perf/cmd",
@@ -281,6 +282,9 @@ build {
       "  sudo go build -o /opt/quic-go/perf/quic-go-perf-$(basename $patch .patch) ./perf/cmd",
       "  sudo git -C quic-go apply --reverse /tmp/$patch",
       "done",
+      # connect-ip-go might not build with quic-go's master branch. Then only the CONNECT-IP benchmark fails.
+      "sudo go build -tags connectip -o /opt/quic-go/perf/quic-go-perf-connect-ip ./perf/cmd &&",
+      "  sudo setcap cap_net_admin=ep /opt/quic-go/perf/quic-go-perf-connect-ip || echo 'no CONNECT-IP benchmark'",
     ]
   }
 
@@ -327,6 +331,7 @@ build {
         --arg architecture "${var.architecture}" \
         --arg perf_commit "$(sudo git -C /opt/quic-go/perf rev-parse HEAD)" \
         --arg quic_go_commit "$(sudo git -C /opt/quic-go/quic-go rev-parse HEAD)" \
+        --arg connect_ip_go_commit "$(sudo git -C /opt/quic-go/connect-ip-go rev-parse HEAD)" \
         --arg msquic_commit "$(sudo git -C /opt/msquic rev-parse HEAD)" \
         --arg go_version "$(go version /opt/quic-go/perf/quic-go-perf | awk '{print $NF}')" \
         --arg cxx_version "$(c++ -dumpfullversion -dumpversion)" \
@@ -336,7 +341,7 @@ build {
           perf_dashboard_commit: $build_commit,
           architecture: $architecture,
           implementations: {
-            "quic-go": {commit: $quic_go_commit, perf_commit: $perf_commit, go_version: $go_version},
+            "quic-go": {commit: $quic_go_commit, perf_commit: $perf_commit, connect_ip_go_commit: $connect_ip_go_commit, go_version: $go_version},
             "msquic": {commit: $msquic_commit, cxx_version: $cxx_version}
           }
         }' | sudo tee /home/perf/build-info.json >/dev/null

@@ -52,8 +52,10 @@ jobs:
         run: |
           docker network create quic-perf
           docker run -d --name server --network quic-perf -p 127.0.0.1:2222:22 \
+            --cap-add NET_ADMIN --device /dev/net/tun \
             quic-perf-runner:local
           docker run -d --name client --network quic-perf -p 127.0.0.1:2223:22 \
+            --cap-add NET_ADMIN --device /dev/net/tun \
             quic-perf-runner:local
 
       - name: Run quic-go throughput benchmark
@@ -97,3 +99,13 @@ jobs:
             --server-address server \
             --server-implementation msquic --client-implementation msquic \
             --duration-seconds 2 --concurrency 4
+
+      - name: Run quic-go CONNECT-IP benchmark
+        run: |
+          python3 orchestrator/run_benchmark.py throughput \
+            --identity-file "${RUNNER_TEMP}/quic-perf" \
+            --server-host 127.0.0.1 --server-ssh-port 2222 \
+            --client-host 127.0.0.1 --client-ssh-port 2223 \
+            --server-address server \
+            --server-implementation quic-go-connect-ip --client-implementation quic-go-connect-ip \
+            --download-bytes 1000000

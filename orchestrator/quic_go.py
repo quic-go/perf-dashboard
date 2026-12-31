@@ -45,6 +45,7 @@ class QuicGoImplementation(QuicImplementation):
         self.binary = "/opt/quic-go/perf/quic-go-perf"
         if variant != "master":
             self.binary += f"-{variant}"
+        self.throughput_flags = ("--connect-ip",) if variant == "connect-ip" else ()
 
     def server_command(self, test: str) -> tuple[str, ...]:
         return (self.binary, "server", "--address=0.0.0.0:4433")
@@ -68,6 +69,7 @@ class QuicGoImplementation(QuicImplementation):
             (
                 self.binary,
                 "throughput",
+                *self.throughput_flags,
                 f"--address={server_address}:4433",
                 f"--download-bytes={download_bytes}",
             ),

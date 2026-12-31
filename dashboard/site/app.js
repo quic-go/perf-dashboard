@@ -3,16 +3,18 @@
 const QUIC_GO = 'https://github.com/quic-go/quic-go';
 
 const STYLES = {
-  'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--orange)'},
+  'quic-go<-quic-go': {name: 'quic-go ← quic-go', color: 'var(--baseline, var(--orange))'},
   'quic-go<-msquic': {name: 'quic-go ← MsQuic', color: 'var(--blue)'},
   'msquic<-quic-go': {name: 'MsQuic ← quic-go', color: 'var(--blue)'},
   'msquic<-msquic': {name: 'MsQuic ← MsQuic', color: 'var(--gray)'},
+  'quic-go-connect-ip<-quic-go-connect-ip': {name: 'CONNECT-IP', color: 'var(--orange)'},
 };
 
-// The pairings in each chart, by quic-go's role.
+// The pairings in each chart, by quic-go's role. A chart starts when the first one was added.
 const PAIRINGS = {
   client: ['quic-go<-quic-go', 'quic-go<-msquic', 'msquic<-msquic'],
   server: ['quic-go<-quic-go', 'msquic<-quic-go', 'msquic<-msquic'],
+  'connect-ip': ['quic-go-connect-ip<-quic-go-connect-ip', 'quic-go<-quic-go'],
 };
 
 // The events that are marked in the charts, from top to bottom, and how many rows of names they can take up.
@@ -241,7 +243,7 @@ async function main() {
   if (newestPoints.length) showLatestResult(newestPoints);
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
-    const points = data.tests[test];
+    const points = data.tests[test].filter(({results}) => PAIRINGS[role][0] in results);
     if (!points.length) {
       element.textContent = 'No results yet';
       continue;
