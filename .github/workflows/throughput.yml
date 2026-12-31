@@ -155,6 +155,7 @@ on:
         default: false
 
 permissions:
+  actions: write
   contents: read
   id-token: write
 
