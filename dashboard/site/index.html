@@ -36,7 +36,8 @@ h2 { margin: 30px 0 10px; padding-top: 10px; border-top: 2px solid var(--text); 
 h2 small { margin-left: 10px; }
 h3 { margin: 0; font-size: 15px; }
 p, footer { margin: 0; color: var(--muted); font-size: 14px; }
-label { display: inline-block; margin-top: 20px; }
+#controls { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 20px; }
+input { accent-color: currentColor; color: inherit; }
 #error { color: var(--red); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr)); gap: 14px; }
 .card { padding: 12px; background: var(--card); overflow-x: clip; } /* until it's redrawn, a chart keeps its old width when the phone is rotated */
@@ -57,7 +58,12 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 <body>
 <h1>quic-go Performance Dashboard</h1>
 <p>Pairings read client ← server. In the throughput tests, the server sends. Points show the median, shaded areas its approximate 95% confidence interval.</p>
-<label><input type="checkbox" id="every-run"> Every run</label>
+<div id="controls">
+  <label class="pull-request"><input type="checkbox" id="pull-request" checked> Pull requests</label>
+  <label class="go-version"><input type="checkbox" id="go-version" checked> Go versions</label>
+  <label class="release"><input type="checkbox" id="release" checked> Releases</label>
+  <label><input type="checkbox" id="every-run"> Every run</label>
+</div>
 <p id="latest"></p>
 <p id="error"></p>
 
