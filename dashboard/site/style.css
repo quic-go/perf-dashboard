@@ -1,0 +1,341 @@
+/* ===== Colors in light and dark mode ===== */
+
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #10191e);
+  --card: light-dark(#f3f6f8, #172731);
+  --text: light-dark(#121212, #e6ecef);
+  --muted: light-dark(#5a6066, #9aa8b0);
+  --grid: light-dark(#d5dce0, #2b3a43);
+  --red: light-dark(#e3120b, #ff6a5f);
+  --orange: light-dark(#b35300, #ff9d47);
+  --blue: light-dark(#1f6fb4, #6fb5ec);
+  --gray: light-dark(#555555, #dddddd);
+  --purple: light-dark(#8a3ab9, #cf96f5);
+  --cyan: light-dark(#0097c0, #00add8);
+}
+
+
+/* ===== Page and text ===== */
+
+body {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 22px 16px 40px;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+h2 {
+  margin: 30px 0 10px;
+  padding-top: 10px;
+  border-top: 2px solid var(--text);
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: normal;
+}
+
+h2 small {
+  margin-left: 10px;
+}
+
+a {
+  color: inherit;
+}
+
+p,
+footer {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+footer {
+  margin-top: 34px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+}
+
+#error {
+  color: var(--red);
+}
+
+
+/* ===== Controls: latest result, dates and View button ===== */
+
+#controls,
+#buttons {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  background: var(--background);
+}
+
+#controls {
+  margin-top: 16px;
+  padding: 4px 0;
+}
+
+/* The controls stick to the top while a date range is selected. */
+:is(#controls, #buttons):has(#dates a:not([hidden])) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+#buttons button {
+  padding: 4px 12px;
+  border: 1px solid var(--grid);
+  border-radius: 4px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#buttons button::after {
+  content: ' ▾';
+  color: var(--muted);
+}
+
+/* The ✕ that clears the date range. */
+#dates a {
+  padding: 4px 8px;
+  text-decoration: none;
+}
+
+
+/* ===== Popovers: View menu and calendar ===== */
+
+[popover] {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 72px); /* scrolls if it doesn't fit below the controls */
+  padding: 14px;
+  border: 1px solid var(--grid);
+  border-radius: 4px;
+  background: var(--background);
+  color: inherit;
+  box-shadow: 0 6px 20px #0003;
+}
+
+/* Opens below its button. Older browsers show it in the middle of the window. */
+@supports (position-area: bottom) {
+  [popover] {
+    margin: 4px 0;
+    position-area: bottom span-left;
+  }
+}
+
+/* A click next to an open popover only closes it. */
+body:has(:popover-open) .card {
+  pointer-events: none;
+}
+
+
+/* ===== View menu ===== */
+
+#view {
+  padding: 4px 12px 4px 8px;
+}
+
+#view label {
+  display: block;
+  line-height: 2;
+}
+
+input {
+  accent-color: currentColor;
+  color: inherit;
+}
+
+
+/* ===== Calendar (vendor/cally.js) ===== */
+
+calendar-range {
+  --color-accent: var(--text);
+  --color-text-on-accent: var(--background);
+}
+
+calendar-range::part(container) {
+  gap: 0;
+}
+
+calendar-range::part(heading) {
+  font-size: 15px;
+}
+
+/* The arrows to the previous and next month. */
+calendar-range::part(button) {
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+calendar-range::part(disabled) {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Replaces the library's own black and white with the two colors above. */
+calendar-month {
+  --color-accent: inherit;
+  --color-text-on-accent: inherit;
+}
+
+/* The month is already shown between the arrows. */
+calendar-month::part(heading) {
+  display: none;
+}
+
+/* The weekdays. */
+calendar-month::part(th) {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+/* The days. */
+calendar-month::part(button) {
+  font-family: inherit;
+}
+
+/* The days between the first and the last selected day. */
+calendar-month::part(range-inner) {
+  background: var(--grid);
+  color: var(--text);
+}
+
+
+/* ===== Controls and View menu on narrow screens ===== */
+
+/* The latest result moves below the buttons, and only the buttons stick to the top. */
+@media (max-width: 1000px) {
+  #controls {
+    display: contents;
+  }
+
+  #buttons {
+    flex-flow: row wrap;
+    margin: 16px 0 4px;
+    padding: 4px 0;
+    font-size: 14px;
+  }
+
+  #buttons button {
+    padding: 4px 8px;
+  }
+
+  #view {
+    position-area: bottom span-right;
+  }
+}
+
+
+/* ===== Charts ===== */
+
+/* Two charts next to each other, or one per row on narrow screens. */
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr));
+  gap: 14px;
+}
+
+.card {
+  padding: 12px;
+  background: var(--card);
+  overflow-x: clip; /* when a phone is rotated, the chart is briefly too wide */
+}
+
+.unit {
+  float: right;
+}
+
+.chart {
+  position: relative; /* in front of the lines of the event markers */
+  height: 288px;
+}
+
+/* Hides the tooltip while dragging across a chart. */
+body:active .tooltip:not(:active) {
+  visibility: hidden !important;
+}
+
+
+/* ===== Event markers: pull requests, Go versions and releases ===== */
+
+.events {
+  --line: color-mix(in srgb, currentColor 40%, var(--card));
+  position: relative;
+  z-index: 0;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* The vertical line. */
+.events div {
+  position: absolute;
+  border-left: 1px solid var(--line);
+}
+
+/* The name at the top of the line. */
+.events span {
+  position: absolute;
+  bottom: 100%;
+  z-index: 2;
+  padding: 0 3px;
+}
+
+.events a {
+  display: inline-block;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  line-height: 17px;
+  text-decoration: none;
+}
+
+/* In front of other lines on the same commit, but behind all names. */
+.events .pull-request {
+  z-index: 1;
+}
+
+/* The padding is inside the last link, so that its underline ends at the line. */
+.pull-request span {
+  padding-right: 0;
+}
+
+.pull-request a:last-child {
+  padding-right: 3px;
+}
+
+/* These two colors are also used in the View menu. */
+.go-version {
+  --line: color-mix(in srgb, #00add8 70%, var(--card)); /* the color of the Go logo */
+  color: var(--cyan);
+}
+
+.release {
+  color: var(--purple);
+}
