@@ -36,8 +36,27 @@ h2 { margin: 30px 0 10px; padding-top: 10px; border-top: 2px solid var(--text); 
 h2 small { margin-left: 10px; }
 h3 { margin: 0; font-size: 15px; }
 p, footer { margin: 0; color: var(--muted); font-size: 14px; }
-#controls { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 20px; }
+#controls { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; margin-top: 16px; padding: 4px 0; background: var(--background); }
 input { accent-color: currentColor; color: inherit; }
+#controls:has(a:not([hidden])) { position: sticky; top: 0; z-index: 1; }
+#dates { margin-left: auto; }
+#dates a { padding: 4px 8px; text-decoration: none; }
+#dates button { padding: 4px 12px; border: 1px solid var(--grid); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+#dates button::after { content: ' ▾'; color: var(--muted); }
+@media (max-width: 800px) { #controls { gap: 4px 10px; font-size: 14px; } #dates button { padding: 4px 8px; } } /* two rows on a phone */
+#picker { box-sizing: border-box; max-height: calc(100dvh - 72px); padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; } /* scrolls if it doesn't fit below the controls */
+@supports (position-area: bottom) { #picker { margin: 4px 0; position-area: bottom span-left; } }
+body:has(#picker:popover-open) .card { pointer-events: none; } /* so that a click next to the picker only closes it */
+calendar-range { --color-accent: var(--text); --color-text-on-accent: var(--background); }
+calendar-range::part(container) { gap: 0; }
+calendar-range::part(heading) { font-size: 15px; }
+calendar-range::part(button) { padding: 0 12px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+calendar-range::part(disabled) { opacity: 0.3; cursor: default; }
+calendar-month { --color-accent: inherit; --color-text-on-accent: inherit; }
+calendar-month::part(heading) { display: none; }
+calendar-month::part(button) { font-family: inherit; }
+calendar-month::part(th) { color: var(--muted); font-weight: normal; }
+calendar-month::part(range-inner) { background: var(--grid); color: var(--text); }
 #error { color: var(--red); }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr)); gap: 14px; }
 .card { padding: 12px; background: var(--card); overflow-x: clip; } /* until it's redrawn, a chart keeps its old width when the phone is rotated */
@@ -52,6 +71,7 @@ input { accent-color: currentColor; color: inherit; }
 .go-version { color: var(--cyan); --line: color-mix(in srgb, #00add8 70%, var(--card)); } /* the color of the Go logo */
 .release { color: var(--purple); }
 .chart { position: relative; height: 288px; } /* in front of the events' lines */
+body:active .tooltip:not(:active) { visibility: hidden !important; } /* while the mouse button is down */
 footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid); }
 </style>
 </head>
@@ -63,6 +83,18 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
   <label class="go-version"><input type="checkbox" id="go-version" checked> Go versions</label>
   <label class="release"><input type="checkbox" id="release" checked> Releases</label>
   <label><input type="checkbox" id="every-run"> Every run</label>
+  <span id="dates" hidden>
+    <a href="#all" aria-label="Show all" hidden>✕</a>
+    <button popovertarget="picker"></button>
+  </span>
+</div>
+<div id="picker" popover>
+  <calendar-range locale="en-GB">
+    <span slot="previous" aria-label="Previous month">‹</span>
+    <calendar-heading slot="heading" month="long" year="numeric"></calendar-heading>
+    <span slot="next" aria-label="Next month">›</span>
+    <calendar-month></calendar-month>
+  </calendar-range>
 </div>
 <p id="latest"></p>
 <p id="error"></p>
@@ -108,7 +140,8 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
   <a href="https://github.com/quic-go/perf-dashboard#readme">How it's measured</a>
 </footer>
 
+<script type="module" src="vendor/cally.js"></script>
 <script src="vendor/echarts.min.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
