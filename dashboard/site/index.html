@@ -36,17 +36,24 @@ h2 { margin: 30px 0 10px; padding-top: 10px; border-top: 2px solid var(--text); 
 h2 small { margin-left: 10px; }
 h3 { margin: 0; font-size: 15px; }
 p, footer { margin: 0; color: var(--muted); font-size: 14px; }
-#controls { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; margin-top: 16px; padding: 4px 0; background: var(--background); }
+#controls, #buttons { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 4px 16px; background: var(--background); }
+#controls { margin-top: 16px; padding: 4px 0; }
 input { accent-color: currentColor; color: inherit; }
-#controls:has(a:not([hidden])) { position: sticky; top: 0; z-index: 1; }
-#dates { margin-left: auto; }
+:is(#controls, #buttons):has(#dates a:not([hidden])) { position: sticky; top: 0; z-index: 1; }
 #dates a { padding: 4px 8px; text-decoration: none; }
-#dates button { padding: 4px 12px; border: 1px solid var(--grid); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
-#dates button::after { content: ' ▾'; color: var(--muted); }
-@media (max-width: 800px) { #controls { gap: 4px 10px; font-size: 14px; } #dates button { padding: 4px 8px; } } /* two rows on a phone */
-#picker { box-sizing: border-box; max-height: calc(100dvh - 72px); padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; } /* scrolls if it doesn't fit below the controls */
-@supports (position-area: bottom) { #picker { margin: 4px 0; position-area: bottom span-left; } }
-body:has(#picker:popover-open) .card { pointer-events: none; } /* so that a click next to the picker only closes it */
+#buttons button { padding: 4px 12px; border: 1px solid var(--grid); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+#buttons button::after { content: ' ▾'; color: var(--muted); }
+[popover] { box-sizing: border-box; max-height: calc(100dvh - 72px); padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; } /* scrolls if it doesn't fit below the controls */
+@supports (position-area: bottom) { [popover] { margin: 4px 0; position-area: bottom span-left; } }
+#view { padding: 4px 12px 4px 8px; }
+#view label { display: block; line-height: 2; }
+@media (max-width: 1000px) { /* the latest result moves below the buttons, and only the buttons stick to the top */
+  #controls { display: contents; }
+  #buttons { flex-flow: row wrap; margin: 16px 0 4px; padding: 4px 0; font-size: 14px; }
+  #buttons button { padding: 4px 8px; }
+  #view { position-area: bottom span-right; }
+}
+body:has(:popover-open) .card { pointer-events: none; } /* so that a click next to a popover only closes it */
 calendar-range { --color-accent: var(--text); --color-text-on-accent: var(--background); }
 calendar-range::part(container) { gap: 0; }
 calendar-range::part(heading) { font-size: 15px; }
@@ -79,14 +86,20 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
 <h1>quic-go Performance Dashboard</h1>
 <p>Pairings read client ← server. In the throughput tests, the server sends. Points show the median, shaded areas its approximate 95% confidence interval.</p>
 <div id="controls">
-  <label class="pull-request"><input type="checkbox" id="pull-request" checked> Pull requests</label>
-  <label class="go-version"><input type="checkbox" id="go-version" checked> Go versions</label>
-  <label class="release"><input type="checkbox" id="release" checked> Releases</label>
-  <label><input type="checkbox" id="every-run"> Every run</label>
-  <span id="dates" hidden>
-    <a href="#all" aria-label="Show all" hidden>✕</a>
-    <button popovertarget="picker"></button>
-  </span>
+  <div id="buttons">
+    <button popovertarget="view">View</button>
+    <div id="view" popover>
+      <label class="pull-request"><input type="checkbox" id="pull-request" checked> Pull requests</label>
+      <label class="go-version"><input type="checkbox" id="go-version" checked> Go versions</label>
+      <label class="release"><input type="checkbox" id="release" checked> Releases</label>
+      <label><input type="checkbox" id="every-run"> Every run</label>
+    </div>
+    <span id="dates" hidden>
+      <a href="#all" aria-label="Show all" hidden>✕</a>
+      <button popovertarget="picker"></button>
+    </span>
+  </div>
+  <p id="latest"></p>
 </div>
 <div id="picker" popover>
   <calendar-range locale="en-GB">
@@ -96,7 +109,6 @@ footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid);
     <calendar-month></calendar-month>
   </calendar-range>
 </div>
-<p id="latest"></p>
 <p id="error"></p>
 
 <h2>Throughput, short RTT <small>centralus → northcentralus · private network · Standard_D8ps_v7 · 3 GB download</small></h2>
