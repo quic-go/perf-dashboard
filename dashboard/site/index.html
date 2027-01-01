@@ -44,7 +44,7 @@ input { accent-color: currentColor; color: inherit; }
 #dates button { padding: 4px 12px; border: 1px solid var(--grid); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
 #dates button::after { content: ' ▾'; color: var(--muted); }
 @media (max-width: 800px) { #controls { gap: 4px 10px; font-size: 14px; } #dates button { padding: 4px 8px; } } /* two rows on a phone */
-#picker { padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; }
+#picker { box-sizing: border-box; max-height: calc(100dvh - 72px); padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; } /* scrolls if it doesn't fit below the controls */
 @supports (position-area: bottom) { #picker { margin: 4px 0; position-area: bottom span-left; } }
 body:has(#picker:popover-open) .card { pointer-events: none; } /* so that a click next to the picker only closes it */
 calendar-range { --color-accent: var(--text); --color-text-on-accent: var(--background); }
