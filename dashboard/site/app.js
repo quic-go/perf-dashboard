@@ -111,7 +111,7 @@ function steadyTooltip(chart) {
     const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex) - width / 2;
     const left = Math.max(0, Math.min(x, chart.getWidth() - width));
     const {top} = chart.getDom().getBoundingClientRect();
-    const bar = Math.max(0, document.querySelector('#controls').getBoundingClientRect().bottom); // sticks to the top
+    const bar = Math.max(0, document.querySelector('#buttons').getBoundingClientRect().bottom); // sticks to the top
     const fitsAbove = Math.min(0, top - bar) + y - height > 10; // without covering the names of the events or the bar
     const fitsBelow = top + y + height + 10 <= innerHeight;
     return [left, fitsAbove || !fitsBelow ? y - height - 10 : y + 10];
