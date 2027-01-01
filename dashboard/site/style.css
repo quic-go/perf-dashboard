@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #10191e);
+  --card: light-dark(#f3f6f8, #172731);
+  --text: light-dark(#121212, #e6ecef);
+  --muted: light-dark(#5a6066, #9aa8b0);
+  --grid: light-dark(#d5dce0, #2b3a43);
+  --red: light-dark(#e3120b, #ff6a5f);
+  --orange: light-dark(#b35300, #ff9d47);
+  --blue: light-dark(#1f6fb4, #6fb5ec);
+  --gray: light-dark(#555555, #dddddd);
+  --purple: light-dark(#8a3ab9, #cf96f5);
+  --cyan: light-dark(#0097c0, #00add8);
+}
+body {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 22px 16px 40px;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+a { color: inherit; }
+small { color: var(--muted); font-size: 14px; font-weight: normal; }
+h1 { margin: 0 0 4px; font-size: 40px; line-height: 1.1; }
+h2 { margin: 30px 0 10px; padding-top: 10px; border-top: 2px solid var(--text); font-size: 22px; line-height: 1.25; }
+h2 small { margin-left: 10px; }
+h3 { margin: 0; font-size: 15px; }
+p, footer { margin: 0; color: var(--muted); font-size: 14px; }
+#controls, #buttons { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 4px 16px; background: var(--background); }
+#controls { margin-top: 16px; padding: 4px 0; }
+input { accent-color: currentColor; color: inherit; }
+:is(#controls, #buttons):has(#dates a:not([hidden])) { position: sticky; top: 0; z-index: 1; }
+#dates a { padding: 4px 8px; text-decoration: none; }
+#buttons button { padding: 4px 12px; border: 1px solid var(--grid); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+#buttons button::after { content: ' ▾'; color: var(--muted); }
+[popover] { box-sizing: border-box; max-height: calc(100dvh - 72px); padding: 14px; border: 1px solid var(--grid); border-radius: 4px; background: var(--background); color: inherit; box-shadow: 0 6px 20px #0003; } /* scrolls if it doesn't fit below the controls */
+@supports (position-area: bottom) { [popover] { margin: 4px 0; position-area: bottom span-left; } }
+#view { padding: 4px 12px 4px 8px; }
+#view label { display: block; line-height: 2; }
+@media (max-width: 1000px) { /* the latest result moves below the buttons, and only the buttons stick to the top */
+  #controls { display: contents; }
+  #buttons { flex-flow: row wrap; margin: 16px 0 4px; padding: 4px 0; font-size: 14px; }
+  #buttons button { padding: 4px 8px; }
+  #view { position-area: bottom span-right; }
+}
+body:has(:popover-open) .card { pointer-events: none; } /* so that a click next to a popover only closes it */
+calendar-range { --color-accent: var(--text); --color-text-on-accent: var(--background); }
+calendar-range::part(container) { gap: 0; }
+calendar-range::part(heading) { font-size: 15px; }
+calendar-range::part(button) { padding: 0 12px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+calendar-range::part(disabled) { opacity: 0.3; cursor: default; }
+calendar-month { --color-accent: inherit; --color-text-on-accent: inherit; }
+calendar-month::part(heading) { display: none; }
+calendar-month::part(button) { font-family: inherit; }
+calendar-month::part(th) { color: var(--muted); font-weight: normal; }
+calendar-month::part(range-inner) { background: var(--grid); color: var(--text); }
+#error { color: var(--red); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr)); gap: 14px; }
+.card { padding: 12px; background: var(--card); overflow-x: clip; } /* until it's redrawn, a chart keeps its old width when the phone is rotated */
+.unit { float: right; }
+.events { --line: color-mix(in srgb, currentColor 40%, var(--card)); position: relative; z-index: 0; margin-top: 4px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.events div { position: absolute; border-left: 1px solid var(--line); }
+.events span { position: absolute; bottom: 100%; z-index: 2; padding: 0 3px; }
+.events a { display: inline-block; border-bottom: 1px solid var(--line); background: var(--card); line-height: 17px; text-decoration: none; }
+.events .pull-request { z-index: 1; } /* in front of other lines on the same commit, but behind all names */
+.pull-request span { padding-right: 0; }
+.pull-request a:last-child { padding-right: 3px; } /* the underline ends at the line */
+.go-version { color: var(--cyan); --line: color-mix(in srgb, #00add8 70%, var(--card)); } /* the color of the Go logo */
+.release { color: var(--purple); }
+.chart { position: relative; height: 288px; } /* in front of the events' lines */
+body:active .tooltip:not(:active) { visibility: hidden !important; } /* while the mouse button is down */
+footer { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--grid); }
