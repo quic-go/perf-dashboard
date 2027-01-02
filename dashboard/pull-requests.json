@@ -1,6 +1,7 @@
 {
   "throughput": {
-    "6561": "larger receive queue"
+    "6561": "larger receive queue",
+    "6624": "larger congestion window"
   },
   "handshake": {}
 }
