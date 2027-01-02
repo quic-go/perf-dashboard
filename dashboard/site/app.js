@@ -253,10 +253,11 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     brush: {xAxisIndex: 0, seriesIndex: [], brushStyle: {color: 'var(--text)', opacity: 0.15}},
     toolbox: {show: false}, // the brush's buttons
     series: [...lines, ...bands, ...(everyRun ? runs : [])],
-  });
+  }, {lazyUpdate: true}); // the action below draws the chart, otherwise it would be drawn twice
+  const isTouchScreen = matchMedia('(hover: none)').matches; // dragging scrolls the page there
+  const brushType = isTouchScreen ? false : 'lineX';
+  chart.dispatchAction({type: 'takeGlobalCursor', key: 'brush', brushOption: {brushType}});
   drawEvents(chart, points);
-  if (matchMedia('(hover: none)').matches) return; // on a touch screen, dragging scrolls the page
-  chart.dispatchAction({type: 'takeGlobalCursor', key: 'brush', brushOption: {brushType: 'lineX'}});
 }
 
 // Dragging across a chart sets the date picker to the dates of these commits.
