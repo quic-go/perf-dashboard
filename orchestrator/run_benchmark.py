@@ -82,12 +82,9 @@ def main() -> int:
         help="the server's address on a private network with the client (defaults to --server-host)",
     )
     common.add_argument("--user", default="perf")
-    common.add_argument(
-        "--server-implementation", choices=("quic-go", "msquic"), required=True
-    )
-    common.add_argument(
-        "--client-implementation", choices=("quic-go", "msquic"), required=True
-    )
+    choices = ("quic-go", "quic-go-connect-ip", "msquic")
+    common.add_argument("--server-implementation", choices=choices, required=True)
+    common.add_argument("--client-implementation", choices=choices, required=True)
     common.add_argument("--quic-go-variant", default="master")
     commands = parser.add_subparsers(dest="test", required=True)
     throughput = commands.add_parser("throughput", parents=[common])
@@ -106,6 +103,7 @@ def main() -> int:
     qlog_dir = os.environ.get("QLOGDIR")
     implementations = {
         "quic-go": QuicGoImplementation(args.quic_go_variant),
+        "quic-go-connect-ip": QuicGoImplementation("connect-ip"),
         "msquic": MsQuicImplementation(),
     }
     server_implementation = implementations[args.server_implementation]

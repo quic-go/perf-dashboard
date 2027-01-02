@@ -159,6 +159,8 @@ jobs:
         client_implementation: [quic-go, msquic]
         # MsQuic against itself is the same for every quic-go variant.
         exclude: ${{ fromJSON(inputs.quic_go_variants != 'master' && !inputs.msquic_baseline && '[{"server_implementation":"msquic","client_implementation":"msquic"}]' || inputs.cross_pairings && '[]' || '[{"server_implementation":"quic-go","client_implementation":"msquic"},{"server_implementation":"msquic","client_implementation":"quic-go"}]') }}
+        # TCP in a CONNECT-IP tunnel. This is an extra job, since the names aren't in the lists above.
+        include: ${{ fromJSON(inputs.scenario == 'throughput' && inputs.quic_go_variants == 'master' && '[{"server_implementation":"quic-go-connect-ip","client_implementation":"quic-go-connect-ip"}]' || '[]') }}
     steps:
       - uses: actions/checkout@v7
 
