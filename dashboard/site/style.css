@@ -276,14 +276,6 @@ calendar-month::part(range-inner) {
   height: 288px;
 }
 
-/* Extends the tooltip to the line, so that the mouse can reach it. */
-.tooltip::before {
-  content: '';
-  position: absolute;
-  inset: 0 -7px;
-  z-index: -1;
-}
-
 /* Hides the tooltip while dragging across a chart. */
 body:active .tooltip:not(:active) {
   visibility: hidden !important;

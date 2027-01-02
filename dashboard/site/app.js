@@ -102,25 +102,20 @@ function initDatePicker(points) {
 // Puts the tooltip next to the line, right above the mouse. It only moves when the mouse gets to another commit,
 // so that the mouse can reach the link.
 function steadyTooltip(chart) {
-  const gap = 5; // so small that the mouse reaches the tooltip before the next commit
   let commit, y;
-  chart.on('hideTip', () => { commit = undefined; });
-  // ECharts doesn't notice when the mouse leaves through the tooltip.
-  chart.getDom().addEventListener('mouseleave', () =>
-    chart.dispatchAction({type: 'updateAxisPointer', currTrigger: 'leave'}));
+  const reset = () => { commit = undefined; };
+  chart.on('hideTip', reset);
+  chart.getDom().addEventListener('mouseleave', reset); // leaving through the tooltip doesn't trigger hideTip
   return ([, mouseY], [{dataIndex}], element, rect, {contentSize: [width, height]}) => {
     if (dataIndex !== commit) [commit, y] = [dataIndex, mouseY];
     const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex);
     const {left: chartLeft, top} = chart.getDom().getBoundingClientRect();
-    // It can cover the chart next to it, but it's too narrow to reach the line there.
-    const row = [...chart.getDom().closest('.charts').querySelectorAll('.chart')].map(el => el.getBoundingClientRect());
-    const fitsRight = x + gap + width <= chart.getWidth();
-    const fitsLeft = chartLeft + x - gap - width >= row[0].left;
-    const left = !fitsRight && fitsLeft ? x - gap - width : Math.min(x + gap, row.at(-1).right - chartLeft - width);
+    const row = chart.getDom().closest('.charts').getBoundingClientRect(); // it can cover the chart next to it
+    const left = chartLeft + x + width <= row.right ? x : Math.max(row.left - chartLeft, x - width);
     const bar = Math.max(0, document.querySelector('#buttons').getBoundingClientRect().bottom); // sticks to the top
     const fitsAbove = Math.min(0, top - bar) + y - height > 10; // without covering the names of the events or the bar
     const fitsBelow = top + y + height + 10 <= innerHeight;
-    return [left, fitsAbove || !fitsBelow ? y - height - gap : y + gap];
+    return [left, fitsAbove || !fitsBelow ? y - height - 5 : y + 5];
   };
 }
 
@@ -243,13 +238,13 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
-      axisPointer: {type: 'none'}, // drawPointers draws the line
+      axisPointer: {type: 'none'}, // see drawPointers
       enterable: true, // so that the link can be clicked
       className: 'tooltip',
       transitionDuration: 0,
       // ECharts measures the tooltip at its previous position, where it can stick out of the page and widen it.
       // Without the transform, it's measured in the chart's top left corner.
-      extraCssText: 'white-space: normal; overflow-wrap: break-word; max-width: min(100%, 325px); transform: none',
+      extraCssText: 'white-space: normal; overflow-wrap: break-word; max-width: min(100%, 380px); transform: none',
       backgroundColor: 'var(--background)',
       textStyle: {color: 'var(--text)'},
       formatter: ([{dataIndex}]) => tooltip(points[dataIndex], pairings),
@@ -299,18 +294,6 @@ function drawPointers(charts, sha) {
   }
 }
 
-// Pointing at a commit in one chart draws the line in all of them.
-function drawPointersOnHover(charts) {
-  let current; // the chart with the mouse
-  for (const {chart, points} of charts) {
-    chart.on('updateAxisPointer', ({axesInfo: [axis]}) => {
-      if (axis) current = chart;
-      else if (chart !== current) return; // on a touch screen, a chart is left after the next one was tapped
-      drawPointers(charts, selected(points)[axis?.value]?.sha);
-    });
-  }
-}
-
 function showLatestResult(points) {
   const {sha, measured, go, msquic} = points.sort((a, b) => a.measured < b.measured ? -1 : 1).at(-1);
   document.querySelector('#latest').innerHTML = `
@@ -340,10 +323,17 @@ async function main() {
     // The SVG renderer lets the charts use the page's CSS colors, which follow the dark mode.
     const chart = echarts.init(element, null, {renderer: 'svg'});
     element.insertAdjacentHTML('beforebegin', '<div class="events"></div>');
-    charts.push({chart, points});
     const tooltipPosition = steadyTooltip(chart);
     const draw = () => drawChart(chart, selected(points), PAIRINGS[role], tooltipPosition);
     draw();
+    charts.push({chart, points});
+    chart.on('updateAxisPointer', ({axesInfo: [axis]}) => {
+      if (axis) drawPointers(charts, selected(points)[axis.value]?.sha);
+    });
+    element.addEventListener('mouseleave', ({relatedTarget}) => {
+      // On a touch screen, the lines of the next chart are drawn before this chart is left.
+      if (!relatedTarget?.closest('.chart')) drawPointers(charts);
+    });
     openCommitsOnClick(chart, points);
     selectDatesOnDrag(chart, points);
     window.addEventListener('hashchange', draw);
@@ -354,7 +344,6 @@ async function main() {
       draw();
     });
   }
-  drawPointersOnHover(charts);
 }
 
 main().catch(error => {
