@@ -21,13 +21,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Start benchmarks
+      - name: Check if quic-go's newest commit was already measured
+        id: newest-commit
+        if: github.event_name == 'workflow_run' # manual runs always start the benchmarks
         run: |
-          commits="$(gh api "repos/quic-go/quic-go/commits?since=$(date -d yesterday +%F)T00:00:00Z" --jq length)"
-          if [[ "${GITHUB_EVENT_NAME}" == workflow_run && "${commits}" == 0 ]]; then
-            echo "quic-go has no new commits."
-            exit 0
+          newest_commit="$(gh api repos/quic-go/quic-go/commits/master --jq .sha)"
+          curl -o measurements.json https://perf.quic-go.net/data.json
+          if grep -q "${newest_commit}" measurements.json; then
+            echo "measured=true" >> "${GITHUB_OUTPUT}"
           fi
+
+      - name: Start benchmarks
+        if: steps.newest-commit.outputs.measured != 'true'
+        run: |
           # the speed depends on the VMs, and every run creates new ones
           for _ in {1..5}; do
             gh workflow run throughput.yml -f runs=2 -f server_location="azure / centralus" -f client_location="azure / northcentralus"
