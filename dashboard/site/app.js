@@ -213,6 +213,8 @@ function drawChart(chart, points, pairings, tooltipPosition) {
   const runs = pairings.map(pairing => ({
     type: 'scatter',
     ...STYLES[pairing],
+    large: true, // draws all runs as a single shape, an SVG element for each of them would be slow
+    largeThreshold: 1, // ECharts can't draw an empty shape
     symbolSize: 4,
     itemStyle: {opacity: 0.4},
     emphasis: {disabled: true},
