@@ -99,7 +99,7 @@ function initDatePicker(points) {
   });
 }
 
-// Puts the tooltip right above the mouse. It only moves when the mouse gets to another commit,
+// Puts the tooltip next to the line, right above the mouse. It only moves when the mouse gets to another commit,
 // so that the mouse can reach the link.
 function steadyTooltip(chart) {
   let commit, y;
@@ -108,22 +108,23 @@ function steadyTooltip(chart) {
   chart.getDom().addEventListener('mouseleave', reset); // leaving through the tooltip doesn't trigger hideTip
   return ([, mouseY], [{dataIndex}], element, rect, {contentSize: [width, height]}) => {
     if (dataIndex !== commit) [commit, y] = [dataIndex, mouseY];
-    const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex) - width / 2;
-    const left = Math.max(0, Math.min(x, chart.getWidth() - width));
-    const {top} = chart.getDom().getBoundingClientRect();
+    const x = chart.convertToPixel({xAxisIndex: 0}, dataIndex);
+    const {left: chartLeft, top} = chart.getDom().getBoundingClientRect();
+    const row = chart.getDom().closest('.charts').getBoundingClientRect(); // it can cover the chart next to it
+    const left = chartLeft + x + width <= row.right ? x : Math.max(row.left - chartLeft, x - width);
     const bar = Math.max(0, document.querySelector('#buttons').getBoundingClientRect().bottom); // sticks to the top
     const fitsAbove = Math.min(0, top - bar) + y - height > 10; // without covering the names of the events or the bar
     const fitsBelow = top + y + height + 10 <= innerHeight;
-    return [left, fitsAbove || !fitsBelow ? y - height - 10 : y + 10];
+    return [left, fitsAbove || !fitsBelow ? y - height - 5 : y + 5];
   };
 }
 
 // Draws a line for every event, with its name above the plot. If two names don't fit, the older event is left out.
 function drawEvents(chart, points) {
   const container = chart.getDom().previousElementSibling;
-  container.replaceChildren();
   const position = i => chart.convertToPixel({xAxisIndex: 0}, i);
   const bottom = chart.convertToPixel({yAxisIndex: 0}, 0);
+  container.innerHTML = `<div class="pointer" style="bottom: ${-bottom}px" hidden></div>`;
   const pullRequests = []; // the positions of their lines, from right to left
   let top = 0;
   for (const [kind, {rows, url}] of Object.entries(EVENTS)) {
@@ -237,8 +238,7 @@ function drawChart(chart, points, pairings, tooltipPosition) {
     yAxis: {axisLabel: {color: 'var(--muted)'}, splitLine: {lineStyle: {color: 'var(--grid)'}}},
     tooltip: {
       trigger: 'axis',
-      // It's behind the bands, and doesn't hide the lines of the events.
-      axisPointer: {z: 0, lineStyle: {type: 'solid', color: 'var(--text)', opacity: 0.12}},
+      axisPointer: {type: 'none'}, // see drawPointers
       enterable: true, // so that the link can be clicked
       className: 'tooltip',
       transitionDuration: 0,
@@ -284,6 +284,16 @@ function openCommitsOnClick(chart, points) {
   });
 }
 
+// Draws a line at this commit in every chart, or hides the lines.
+function drawPointers(charts, sha) {
+  for (const {chart, points} of charts) {
+    const line = chart.getDom().previousElementSibling.querySelector('.pointer');
+    const i = selected(points).findIndex(point => point.sha === sha);
+    line.hidden = i < 0;
+    line.style.left = `${chart.convertToPixel({xAxisIndex: 0}, i)}px`;
+  }
+}
+
 function showLatestResult(points) {
   const {sha, measured, go, msquic} = points.sort((a, b) => a.measured < b.measured ? -1 : 1).at(-1);
   document.querySelector('#latest').innerHTML = `
@@ -302,6 +312,7 @@ async function main() {
     showLatestResult(newestPoints);
     initDatePicker(Object.values(data.tests).flat());
   }
+  const charts = [];
   for (const element of document.querySelectorAll('.chart')) {
     const {test, role} = element.dataset;
     const points = data.tests[test];
@@ -315,6 +326,14 @@ async function main() {
     const tooltipPosition = steadyTooltip(chart);
     const draw = () => drawChart(chart, selected(points), PAIRINGS[role], tooltipPosition);
     draw();
+    charts.push({chart, points});
+    chart.on('updateAxisPointer', ({axesInfo: [axis]}) => {
+      if (axis) drawPointers(charts, selected(points)[axis.value]?.sha);
+    });
+    element.addEventListener('mouseleave', ({relatedTarget}) => {
+      // On a touch screen, the lines of the next chart are drawn before this chart is left.
+      if (!relatedTarget?.closest('.chart')) drawPointers(charts);
+    });
     openCommitsOnClick(chart, points);
     selectDatesOnDrag(chart, points);
     window.addEventListener('hashchange', draw);
